@@ -93,3 +93,17 @@ class Revision(m.Model):
     post = F(Post, C)
     text = m.TextField()
     created = m.DateTimeField(auto_now_add=True)
+
+
+class Account(m.Model):
+    brand = F(Brand, C)
+    subject = m.CharField(max_length=255)
+    display = label()
+    token = m.BinaryField()
+    expires = m.DateTimeField()
+
+    class Meta:
+        unique_together = ("brand", "subject")
+
+    def __str__(self):
+        return self.display

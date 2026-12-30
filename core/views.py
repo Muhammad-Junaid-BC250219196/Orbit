@@ -51,6 +51,9 @@ nav.update(campaigns="Campaigns", content="Content studio", images="Image studio
 nav.update(videos="Video studio")
 
 
+nav.update(social="Social accounts")
+
+
 @login_required
 @transaction.atomic
 def panel(request, w, page):
@@ -97,6 +100,9 @@ def panel(request, w, page):
         else:
             rows = collection
 
+    linked = all(
+        os.getenv(k) for k in ["LI_ID", "LI_SECRET", "LI_CALLBACK", "TOKEN_KEY"]
+    )
     if request.method == "POST":
         if action == "switch":
             request.session[f"b{w}"] = get_object_or_404(
@@ -133,6 +139,13 @@ def panel(request, w, page):
             j.save()
         elif action == "submit" and brand and edit:
             brand.post_set.filter(pk=data["id"], status="Draft").update(status="Review")
+
+        elif action == "connect" and owner and brand and linked:
+            from .linkedin import start
+
+            return start(request, brand)
+        elif action == "disconnect" and owner and brand:
+            brand.account_set.filter(pk=data["id"]).delete()
         elif action == "pause" and owner:
             space.paused = not space.paused
             space.save()

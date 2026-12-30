@@ -20,6 +20,9 @@
 
 {% if page == 'content' %}<h2>Post editor</h2>{% for p in posts %}<section>{{p.status}} · {{p.campaign|default:'Organic'}}{{p.text|linebreaks}}{% if edit %}<a href="?id={{p.pk}}">Edit</a>{% if p.status == 'Draft' %}<form method=post>{% csrf_token %}<input type=hidden name=id value="{{p.pk}}"><button name=action value=submit>Submit for review</button></form>{% endif %}{% endif %}</section>{% endfor %}{% endif %}
 
+
+{% if page == 'social' and brand %}<section><h2>LinkedIn members</h2>{% if linked and owner %}<form method=post>{% csrf_token %}<button name=action value=connect>Connect LinkedIn</button></form>{% elif not linked %}Enable Sign In with LinkedIn using OpenID Connect and Share on LinkedIn in the developer portal. Configure server credentials and register /oauth/linkedin/ as the callback path.{% endif %}</section>
+{% for a in brand.account_set.all %}<section>{{a}} · Expires {{a.expires}}{% if owner %}<form method=post>{% csrf_token %}<input type=hidden name=id value="{{a.pk}}"><button name=action value=disconnect>Disconnect locally</button></form>{% endif %}</section>{% endfor %}{% endif %}
 {% if form %}<section><form method=post>{% csrf_token %}{{form.as_p}}<button name=action value=save>Save</button></form></section>{% endif %}
 {% for row in rows %}<section>{{row}}</section>{% endfor %}</main>
 <script>document.body.className=localStorage.dark||'';document.querySelectorAll('form').forEach(f=>f.onsubmit=()=>f.style.opacity='.55')</script>

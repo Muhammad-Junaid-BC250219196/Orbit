@@ -81,3 +81,8 @@ class Flow(TestCase):
         video(j, api)
         self.assertEqual(j.state, "Polling")
         self.assertFalse(j.asset)
+
+    def test_state(self):
+        self.assertEqual(
+            self.client.get("/oauth/linkedin/?state=bad&code=fake").status_code, 400
+        )

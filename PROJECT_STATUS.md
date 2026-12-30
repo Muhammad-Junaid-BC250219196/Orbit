@@ -3,3 +3,4 @@
 3. Partially implemented — OpenAI search, profile analysis and strategy awaiting credentials. Citation gate tested with fixtures. No recurring discovery or independent fact verification.
 4. Partially implemented — campaign drafts, revisions, text and private image workflow. Image decoding fixture tested. No asset editor.
 5. Partially implemented — video submission and polling, pending state tested. Requires compatible OpenAI video access. No voiceover or timeline editor.
+6. Partially implemented — LinkedIn member OAuth awaiting credentials and scopes. Invalid state tested. Other networks and refresh not implemented.

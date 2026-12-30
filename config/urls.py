@@ -18,3 +18,6 @@ urlpatterns = [
     path("<int:w>/<slug:page>/", v.panel),
 ]
 urlpatterns.append(path("media/<int:pk>/", v.download))
+from core.linkedin import callback
+
+urlpatterns.append(path("oauth/linkedin/", callback))
