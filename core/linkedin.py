@@ -65,6 +65,15 @@ def callback(request):
         )
         r.raise_for_status()
         profile = r.json()
+        from .billing import limits
+        from .models import Account
+
+        if (
+            not brand.account_set.filter(subject=profile["sub"]).exists()
+            and Account.objects.filter(brand__space=brand.space).count()
+            >= limits[brand.space.plan][2]
+        ):
+            raise ValueError()
         brand.account_set.update_or_create(
             subject=profile["sub"],
             defaults=dict(

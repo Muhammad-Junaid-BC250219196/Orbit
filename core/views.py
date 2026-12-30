@@ -60,6 +60,9 @@ nav.update(calendar="Content calendar", review="Approval center")
 nav.update(analytics="Analytics")
 
 
+nav.update(clients="Agency / clients", billing="Billing", settings="Settings")
+
+
 @login_required
 @transaction.atomic
 def panel(request, w, page):
@@ -78,6 +81,16 @@ def panel(request, w, page):
     form = None
     rows = []
 
+    from .billing import limits
+    from django.utils import timezone
+
+    capacity = limits[space.plan]
+    used = db.Job.objects.filter(
+        brand__space=space,
+        created__gte=timezone.now().replace(
+            day=1, hour=0, minute=0, second=0, microsecond=0
+        ),
+    ).count()
     brands = space.brand_set.all()
     brand = brands.filter(pk=request.session.get(f"b{w}")).first() or brands.first()
     if page == "brands" and edit:
@@ -127,6 +140,10 @@ def panel(request, w, page):
             (x, counts.get(x, 0)) for x in ["Draft", "Review", "Scheduled", "Published"]
         ]
         recent = posts[:6]
+
+    portal = (
+        owner and space.customer and os.getenv("STRIPE_KEY") and os.getenv("PUBLIC_URL")
+    )
     if request.method == "POST":
         if action == "switch":
             request.session[f"b{w}"] = get_object_or_404(
@@ -153,12 +170,18 @@ def panel(request, w, page):
                 if page == "content":
                     obj.revision_set.create(text=obj.text)
                 return redirect(request.path)
+            if not obj.pk and brands.count() >= capacity[0]:
+                messages.error(request, "Brand limit reached.")
+                return redirect(request.path)
             obj.space = space
             obj.save()
             request.session[f"b{w}"] = obj.pk
             return redirect(f"/{w}/{page}/")
 
         elif action == "generate" and studio and edit and configured:
+            if used >= capacity[1]:
+                messages.error(request, "Monthly generation limit reached.")
+                return redirect(request.path)
             brand.job_set.create(kind=page, prompt=data.get("prompt", "")[:6000])
         elif action == "accept" and approve and studio:
             j = get_object_or_404(
@@ -215,6 +238,49 @@ def panel(request, w, page):
 
         elif action == "refresh" and brand:
             return redirect(request.path)
+
+        elif action == "portal" and portal:
+            import stripe
+
+            try:
+                return redirect(
+                    stripe.billing_portal.Session.create(
+                        customer=space.customer,
+                        api_key=os.environ["STRIPE_KEY"],
+                        return_url=os.environ["PUBLIC_URL"] + request.path,
+                    ).url
+                )
+            except stripe.StripeError:
+                messages.error(request, "Billing portal unavailable.")
+        elif (
+            action == "client"
+            and owner
+            and space.plan in ("Agency", "Enterprise")
+            and not space.agency_id
+            and data.get("name", "").strip()
+        ):
+            space.workspace_set.create(
+                name=data["name"][:120], agency=space
+            ).member_set.create(user=request.user, role="Owner")
+        elif (
+            action == "member"
+            and owner
+            and data.get("role") in ("Editor", "Reviewer", "Viewer")
+        ):
+            user = db.User.objects.filter(username=data.get("username")).first()
+            if (
+                user
+                and user != request.user
+                and not space.member_set.filter(user=user, role="Owner").exists()
+            ):
+                if data.get("remove"):
+                    space.member_set.filter(user=user).delete()
+                else:
+                    space.member_set.update_or_create(
+                        user=user, defaults=dict(role=data["role"])
+                    )
+            else:
+                messages.error(request, "Choose an existing non-owner username.")
         elif action == "pause" and owner:
             space.paused = not space.paused
             space.save()

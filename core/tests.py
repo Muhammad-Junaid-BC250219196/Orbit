@@ -131,3 +131,33 @@ class Flow(TestCase):
         self.assertContains(
             self.client.get(self.url("analytics")), "engagement unavailable"
         )
+
+    def test_billing(self):
+        from unittest.mock import patch
+
+        with patch.dict("os.environ", STRIPE_WEBHOOK_SECRET="test"):
+            self.assertEqual(
+                self.client.post(
+                    "/stripe/", {}, content_type="application/json"
+                ).status_code,
+                400,
+            )
+        self.test_brand()
+        self.client.post(
+            self.url("brands") + "?new",
+            dict(
+                action="save",
+                **{
+                    k: "two"
+                    for k in "name industry products audience markets voice languages objectives".split()
+                },
+            ),
+        )
+        self.assertEqual(d.Brand.objects.count(), 1)
+
+    def test_pages(self):
+        from .views import nav
+
+        self.test_brand()
+        for page in nav:
+            self.assertEqual(self.client.get(self.url(page)).status_code, 200)

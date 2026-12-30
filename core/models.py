@@ -10,6 +10,10 @@ def label():
 
 
 class Workspace(m.Model):
+    plan = m.CharField(default="Free", max_length=20)
+    customer = m.CharField(max_length=120, unique=True, null=True, blank=True)
+    billing_time = m.BigIntegerField(default=0)
+    agency = F("self", C, null=True, blank=True)
     name = label()
     paused = m.BooleanField(default=True)
 
@@ -111,3 +115,10 @@ class Account(m.Model):
 
     def __str__(self):
         return self.display
+
+
+class Event(m.Model):
+    space = F(Workspace, C)
+    reference = m.CharField(unique=True, max_length=255)
+    created = m.DateTimeField(auto_now_add=True)
+    kind = label()
