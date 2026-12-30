@@ -31,6 +31,10 @@
 {% if p.status == 'Review' %}<button name=action value=Approve>Approve</button><button name=action value=Reject>Return to drafts</button>
 {% elif p.status == 'Approved' %}{% if brand.account_set.exists %}<select name=account>{% for a in brand.account_set.all %}<option value="{{a.pk}}">{{a}}</option>{% endfor %}</select><label>Publish publicly at (UTC)<input required type=datetime-local name=due></label><button name=action value=Schedule>Schedule</button>{% else %}<a href="/{{w}}/social/">Connect LinkedIn to schedule</a>{% endif %}
 {% elif p.status == 'Scheduled' or p.status == 'Reconnect required' %}<button name=action value=Cancel>Cancel schedule</button>{% endif %}</form>{% endif %}</section>{% empty %}<section>No posts here yet. <a href="/{{w}}/content/">Open content studio</a></section>{% endfor %}{% endif %}
+
+{% if stats %}<div class=stats>{% for label,count in stats %}<section>{{label}}<strong>{{count}}</strong></section>{% endfor %}</div>
+{% if page == 'analytics' %}<section><h2>Publishing activity</h2>Current status across all posts · Reach, clicks and engagement unavailable{% for label,count in stats %}<details><summary>{{label}} · {{count}} <progress value="{{count}}" max="{{posts.count|default:1}}"></progress></summary>{% for p in posts %}{% if p.status == label %}<p>{{p.text}}</p>{% endif %}{% endfor %}</details>{% endfor %}</section>{% else %}
+<section class=banner><h2>Plan your next post</h2><a class=btn href="/{{w}}/content/">+ Create post</a> <a href="/{{w}}/research/">Explore topics →</a></section><section><h2>Recent posts</h2>{% for p in recent %}<p><b>{{p.status}}</b> &nbsp; {{p.text|truncatechars:80}}</p>{% empty %}Saved drafts and scheduled posts will appear here.{% endfor %}</section>{% endif %}{% endif %}
 {% if form %}<section><form method=post>{% csrf_token %}{{form.as_p}}<button name=action value=save>Save</button></form></section>{% endif %}
 {% for row in rows %}<section>{{row}}</section>{% endfor %}</main>
 <script>document.body.className=localStorage.dark||'';document.querySelectorAll('form').forEach(f=>f.onsubmit=()=>f.style.opacity='.55')</script>

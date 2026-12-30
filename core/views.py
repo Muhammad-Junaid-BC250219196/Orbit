@@ -57,6 +57,9 @@ nav.update(social="Social accounts")
 nav.update(calendar="Content calendar", review="Approval center")
 
 
+nav.update(analytics="Analytics")
+
+
 @login_required
 @transaction.atomic
 def panel(request, w, page):
@@ -112,6 +115,18 @@ def panel(request, w, page):
         posts = posts.filter(status="Review")
     if brand and page == "calendar":
         posts = posts.exclude(status__in=["Draft", "Review"]).order_by("due")
+
+    if brand and page in ["overview", "analytics"]:
+        from django.db.models import Count
+
+        counts = {
+            row["status"]: row["n"]
+            for row in posts.values("status").order_by().annotate(n=Count("id"))
+        }
+        stats = [
+            (x, counts.get(x, 0)) for x in ["Draft", "Review", "Scheduled", "Published"]
+        ]
+        recent = posts[:6]
     if request.method == "POST":
         if action == "switch":
             request.session[f"b{w}"] = get_object_or_404(
@@ -197,6 +212,9 @@ def panel(request, w, page):
             p.version += 1
             p.save()
             action += f" post {p.pk}"
+
+        elif action == "refresh" and brand:
+            return redirect(request.path)
         elif action == "pause" and owner:
             space.paused = not space.paused
             space.save()

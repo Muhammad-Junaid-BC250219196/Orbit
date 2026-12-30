@@ -125,3 +125,9 @@ class Flow(TestCase):
             publish()
             publish()
             send.assert_called_once()
+
+    def test_reports(self):
+        self.test_brand()
+        self.assertContains(
+            self.client.get(self.url("analytics")), "engagement unavailable"
+        )
