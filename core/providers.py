@@ -23,6 +23,10 @@ def call(path, payload=None):
 
 
 def run(j):
+    from .media import generate
+
+    if j.kind == "images":
+        return generate(j, call)
     prior = j.brand.job_set.filter(
         state="Complete", kind__in=["research", "strategy", "brands"]
     ).order_by("-id")[:5]
@@ -62,3 +66,9 @@ def run(j):
     if not j.result or (web and not j.source_set.exists()):
         raise ValueError()
     j.state = "Complete"
+
+
+tasks.update(
+    images="Image",
+    content="Write platform-specific social copy with hook, caption, CTA and hashtags. Follow requested language, tone and editing directions.",
+)

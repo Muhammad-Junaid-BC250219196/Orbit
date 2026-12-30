@@ -45,6 +45,9 @@ nav.update(
 )
 
 
+nav.update(campaigns="Campaigns", content="Content studio", images="Image studio")
+
+
 @login_required
 @transaction.atomic
 def panel(request, w, page):
@@ -73,6 +76,23 @@ def panel(request, w, page):
     configured = bool(os.getenv("OPENAI_API_KEY"))
     studio = brand and page in tasks
     jobs = brand.job_set.filter(kind=page).order_by("-pk")[:25] if studio else []
+
+    posts = brand.post_set.order_by("-pk") if brand else []
+    if brand and edit and page in ["campaigns", "content"]:
+        model = db.Campaign if page == "campaigns" else db.Post
+        collection = model.objects.filter(brand=brand)
+        instance = (
+            get_object_or_404(collection, pk=request.GET["id"])
+            if "id" in request.GET
+            else None
+        )
+        form = forms.modelform_factory(
+            model, fields=["name"] if page == "campaigns" else ["text", "campaign"]
+        )(data or None, instance=instance)
+        if page == "content":
+            form.fields["campaign"].queryset = brand.campaign_set.all()
+        else:
+            rows = collection
     if request.method == "POST":
         if action == "switch":
             request.session[f"b{w}"] = get_object_or_404(
@@ -86,6 +106,14 @@ def panel(request, w, page):
                     {**locals(), "nav": nav.items(), "product": product},
                 )
             obj = form.save(commit=False)
+            if page != "brands":
+                obj.brand = brand
+                if page == "content":
+                    obj.status = "Draft"
+                obj.save()
+                if page == "content":
+                    obj.revision_set.create(text=obj.text)
+                return redirect(request.path)
             obj.space = space
             obj.save()
             request.session[f"b{w}"] = obj.pk
@@ -100,3 +128,15 @@ def panel(request, w, page):
     return render(
         request, "panel.html", {**locals(), "nav": nav.items(), "product": product}
     )
+
+
+@login_required
+def download(request, pk):
+    from django.http import FileResponse
+
+    j = get_object_or_404(
+        db.Job, pk=pk, brand__space__member__user=request.user, state="Complete"
+    )
+    if not j.asset:
+        raise PermissionDenied
+    return FileResponse(j.asset.open(), as_attachment="download" in request.GET)

@@ -55,3 +55,15 @@ class Flow(TestCase):
             )
             run(j)
             self.assertEqual(j.state, "Complete")
+
+    def test_image(self):
+        from .media import generate
+        from unittest.mock import Mock, patch
+
+        with patch("core.media.save") as save:
+            api = Mock()
+            api.return_value.json.return_value = {"data": [{"b64_json": "YQ=="}]}
+            j = Mock(prompt="art")
+            j.brand.visual_guidelines = "minimal"
+            generate(j, api)
+            save.assert_called_once_with(j, b"a", "png")

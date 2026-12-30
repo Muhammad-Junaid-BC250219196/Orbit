@@ -17,3 +17,4 @@ urlpatterns = [
     path("", v.home),
     path("<int:w>/<slug:page>/", v.panel),
 ]
+urlpatterns.append(path("media/<int:pk>/", v.download))

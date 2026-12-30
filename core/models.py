@@ -69,3 +69,27 @@ class Source(m.Model):
     job = F(Job, C)
     url = m.URLField(max_length=2048)
     title = m.TextField()
+
+
+class Campaign(m.Model):
+    brand = F(Brand, C)
+    name = label()
+
+    def __str__(self):
+        return self.name
+
+
+class Post(m.Model):
+    brand = F(Brand, C)
+    campaign = F(Campaign, m.SET_NULL, blank=True, null=True)
+    text = m.TextField(max_length=3000)
+    status = m.CharField(default="Draft", max_length=30)
+
+    def __str__(self):
+        return self.text
+
+
+class Revision(m.Model):
+    post = F(Post, C)
+    text = m.TextField()
+    created = m.DateTimeField(auto_now_add=True)
