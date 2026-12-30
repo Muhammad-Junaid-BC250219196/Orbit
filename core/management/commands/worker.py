@@ -4,6 +4,8 @@ from core.providers import run
 import logging
 class Command(BaseCommand):
  def handle(self,**opts):
+        from core.publishing import publish
+        publish()
   for j in Job.objects.filter(state__in=['Queued','Polling']).order_by('pk')[:20]:
    if Job.objects.filter(pk=j.pk,state=j.state).update(state='Running'):
     try:

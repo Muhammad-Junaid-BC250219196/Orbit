@@ -54,6 +54,9 @@ nav.update(videos="Video studio")
 nav.update(social="Social accounts")
 
 
+nav.update(calendar="Content calendar", review="Approval center")
+
+
 @login_required
 @transaction.atomic
 def panel(request, w, page):
@@ -103,6 +106,12 @@ def panel(request, w, page):
     linked = all(
         os.getenv(k) for k in ["LI_ID", "LI_SECRET", "LI_CALLBACK", "TOKEN_KEY"]
     )
+
+    live = os.getenv("LIVE_PUBLISH") == "yes" and os.getenv("LI_VERSION")
+    if brand and page == "review":
+        posts = posts.filter(status="Review")
+    if brand and page == "calendar":
+        posts = posts.exclude(status__in=["Draft", "Review"]).order_by("due")
     if request.method == "POST":
         if action == "switch":
             request.session[f"b{w}"] = get_object_or_404(
@@ -119,6 +128,11 @@ def panel(request, w, page):
             if page != "brands":
                 obj.brand = brand
                 if page == "content":
+                    if obj.status in ("Published", "Sending", "Check delivery"):
+                        raise PermissionDenied
+                    obj.version += 1
+                    obj.due = None
+                    obj.account = None
                     obj.status = "Draft"
                 obj.save()
                 if page == "content":
@@ -146,6 +160,43 @@ def panel(request, w, page):
             return start(request, brand)
         elif action == "disconnect" and owner and brand:
             brand.account_set.filter(pk=data["id"]).delete()
+
+        elif (
+            action in ["Approve", "Reject", "Schedule", "Cancel"] and approve and brand
+        ):
+            from django.utils import timezone
+
+            p = get_object_or_404(posts, pk=data["id"], version=data["version"])
+            if action in ["Approve", "Reject"] and p.status == "Review":
+                p.status = "Approved" if action == "Approve" else "Draft"
+            elif action == "Schedule" and p.status == "Approved":
+                from django.utils.dateparse import parse_datetime
+
+                try:
+                    due = parse_datetime(data.get("due", ""))
+                except ValueError:
+                    due = None
+                if (
+                    not due
+                    or due.tzinfo
+                    or due.replace(tzinfo=timezone.get_current_timezone())
+                    <= timezone.now()
+                ):
+                    messages.error(request, "Choose a future UTC time.")
+                    return redirect(request.path)
+                p.account = get_object_or_404(
+                    brand.account_set, pk=data["account"], expires__gt=timezone.now()
+                )
+                p.due = timezone.make_aware(due)
+                p.status = "Scheduled"
+            elif action == "Cancel" and p.status in ["Scheduled", "Reconnect required"]:
+                p.status = "Approved"
+                p.due = None
+            else:
+                raise PermissionDenied
+            p.version += 1
+            p.save()
+            action += f" post {p.pk}"
         elif action == "pause" and owner:
             space.paused = not space.paused
             space.save()

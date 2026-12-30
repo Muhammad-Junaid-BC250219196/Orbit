@@ -86,3 +86,42 @@ class Flow(TestCase):
         self.assertEqual(
             self.client.get("/oauth/linkedin/?state=bad&code=fake").status_code, 400
         )
+
+    def test_publish(self):
+        from unittest.mock import patch
+        from django.utils import timezone
+        from .publishing import publish
+
+        self.test_brand()
+        a = self.s.brand_set.first().account_set.create(
+            subject="a", token=b"", expires=timezone.now() + timezone.timedelta(days=1)
+        )
+        self.client.post(self.url("content"), dict(action="save", text="hello"))
+        p = d.Post.objects.get()
+        self.client.post(self.url("content"), dict(action="submit", id=p.pk))
+        self.client.post(self.url("review"), dict(action="Approve", id=p.pk, version=1))
+        self.client.post(
+            self.url("calendar"),
+            dict(
+                action="Schedule",
+                id=p.pk,
+                version=2,
+                account=a.pk,
+                due="2099-01-01T12:00",
+            ),
+        )
+        p.refresh_from_db()
+        self.assertEqual(p.status, "Scheduled")
+        p.due = timezone.now()
+        p.save()
+        with (
+            patch.dict("os.environ", LIVE_PUBLISH="yes", LI_VERSION="test"),
+            patch("core.publishing.send", return_value="urn") as send,
+        ):
+            publish()
+            send.assert_not_called()
+            self.s.paused = False
+            self.s.save()
+            publish()
+            publish()
+            send.assert_called_once()

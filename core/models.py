@@ -80,6 +80,10 @@ class Campaign(m.Model):
 
 
 class Post(m.Model):
+    account = F("Account", m.SET_NULL, null=True, blank=True)
+    due = m.DateTimeField(null=True, blank=True, db_index=True)
+    external = m.CharField(max_length=512, blank=True)
+    version = m.PositiveIntegerField(default=0)
     brand = F(Brand, C)
     campaign = F(Campaign, m.SET_NULL, blank=True, null=True)
     text = m.TextField(max_length=3000)

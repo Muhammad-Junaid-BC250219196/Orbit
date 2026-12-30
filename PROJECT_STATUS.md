@@ -4,3 +4,4 @@
 4. Partially implemented — campaign drafts, revisions, text and private image workflow. Image decoding fixture tested. No asset editor.
 5. Partially implemented — video submission and polling, pending state tested. Requires compatible OpenAI video access. No voiceover or timeline editor.
 6. Partially implemented — LinkedIn member OAuth awaiting credentials and scopes. Invalid state tested. Other networks and refresh not implemented.
+7. Partially implemented — review, UTC agenda, persistent text publishing, pause and duplicate guard. Mock delivery tested. No automatic mode, retry or calendar grid.
