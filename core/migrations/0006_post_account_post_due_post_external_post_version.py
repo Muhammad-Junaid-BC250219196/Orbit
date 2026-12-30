@@ -5,30 +5,34 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('core', '0005_account'),
+        ("core", "0005_account"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='post',
-            name='account',
-            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, to='core.account'),
+            model_name="post",
+            name="account",
+            field=models.ForeignKey(
+                blank=True,
+                null=True,
+                on_delete=django.db.models.deletion.SET_NULL,
+                to="core.account",
+            ),
         ),
         migrations.AddField(
-            model_name='post',
-            name='due',
+            model_name="post",
+            name="due",
             field=models.DateTimeField(blank=True, db_index=True, null=True),
         ),
         migrations.AddField(
-            model_name='post',
-            name='external',
+            model_name="post",
+            name="external",
             field=models.CharField(blank=True, max_length=512),
         ),
         migrations.AddField(
-            model_name='post',
-            name='version',
+            model_name="post",
+            name="version",
             field=models.PositiveIntegerField(default=0),
         ),
     ]

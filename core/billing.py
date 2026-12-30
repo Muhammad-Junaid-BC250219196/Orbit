@@ -1,8 +1,11 @@
-import stripe, os
-from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_POST
+import os
+
+import stripe
 from django.db import transaction
 from django.http import HttpResponse
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
+
 from .models import Workspace
 
 limits = {

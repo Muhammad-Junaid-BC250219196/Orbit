@@ -5,24 +5,36 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('core', '0004_campaign_post_revision'),
+        ("core", "0004_campaign_post_revision"),
     ]
 
     operations = [
         migrations.CreateModel(
-            name='Account',
+            name="Account",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('subject', models.CharField(max_length=255)),
-                ('display', models.CharField(max_length=120)),
-                ('token', models.BinaryField()),
-                ('expires', models.DateTimeField()),
-                ('brand', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to='core.brand')),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                ("subject", models.CharField(max_length=255)),
+                ("display", models.CharField(max_length=120)),
+                ("token", models.BinaryField()),
+                ("expires", models.DateTimeField()),
+                (
+                    "brand",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE, to="core.brand"
+                    ),
+                ),
             ],
             options={
-                'unique_together': {('brand', 'subject')},
+                "unique_together": {("brand", "subject")},
             },
         ),
     ]

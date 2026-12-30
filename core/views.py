@@ -1,14 +1,17 @@
-from .providers import tasks
 import os
-from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth.forms import UserCreationForm
-from django.contrib.auth.decorators import login_required
-from django.db import transaction
-from django.core.exceptions import PermissionDenied
-from django.contrib import messages
+
 from django import forms
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.forms import UserCreationForm
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
 from django_ratelimit.decorators import ratelimit
+
 from . import models as db
+from .providers import tasks
 
 product = os.getenv("PRODUCT", "Orbit")
 nav = {"overview": "Overview", "team": "Team"}
@@ -17,6 +20,10 @@ nav = {"overview": "Overview", "team": "Team"}
 @ratelimit(key="ip", rate="10/m", method="POST")
 @transaction.atomic
 def register(request):
+    from django.conf import settings
+
+    if not settings.LOCAL_SIGNUP and os.getenv("PUBLIC_SIGNUP") != "yes":
+        raise PermissionDenied
     form = UserCreationForm(request.POST or None)
     if form.is_valid():
         user = form.save()
@@ -81,8 +88,9 @@ def panel(request, w, page):
     form = None
     rows = []
 
-    from .billing import limits
     from django.utils import timezone
+
+    from .billing import limits
 
     capacity = limits[space.plan]
     used = db.Job.objects.filter(
@@ -102,7 +110,7 @@ def panel(request, w, page):
     studio = brand and page in tasks
     jobs = brand.job_set.filter(kind=page).order_by("-pk")[:25] if studio else []
 
-    posts = brand.post_set.order_by("-pk") if brand else []
+    posts = brand.post_set.order_by("-pk") if brand else db.Post.objects.none()
     if brand and edit and page in ["campaigns", "content"]:
         model = db.Campaign if page == "campaigns" else db.Post
         collection = model.objects.filter(brand=brand)
@@ -145,6 +153,43 @@ def panel(request, w, page):
         owner and space.customer and os.getenv("STRIPE_KEY") and os.getenv("PUBLIC_URL")
     )
     if request.method == "POST":
+        from django.http import HttpResponseBadRequest
+
+        for key in ("id", "version", "account", "brand"):
+            if key in data and (
+                not data[key].isascii()
+                or not data[key].isdigit()
+                or len(data[key]) > 18
+            ):
+                return HttpResponseBadRequest("Invalid identifier")
+        if (
+            action
+            in (
+                "submit",
+                "accept",
+                "disconnect",
+                "Approve",
+                "Reject",
+                "Schedule",
+                "Cancel",
+                "use",
+            )
+            and "id" not in data
+        ):
+            return HttpResponseBadRequest()
+        if (
+            action in ("Approve", "Reject", "Schedule", "Cancel")
+            and "version" not in data
+        ):
+            return HttpResponseBadRequest()
+        if action == "Schedule" and "account" not in data:
+            return HttpResponseBadRequest()
+        if "active_brand" in data and data["active_brand"] != str(
+            brand.pk if brand else ""
+        ):
+            return HttpResponseBadRequest(
+                "Brand changed in another tab. Reload before saving."
+            )
         if action == "switch":
             request.session[f"b{w}"] = get_object_or_404(
                 brands, pk=data.get("brand")
@@ -178,6 +223,20 @@ def panel(request, w, page):
             request.session[f"b{w}"] = obj.pk
             return redirect(f"/{w}/{page}/")
 
+        elif action == "use" and brand and edit and page in ("content", "brands"):
+            j = get_object_or_404(
+                brand.job_set, pk=data["id"], kind=page, state="Complete"
+            )
+            if page == "brands":
+                brand.knowledge = j.result
+                brand.save()
+            elif len(j.result) <= 3000:
+                draft = brand.post_set.create(text=j.result)
+                draft.revision_set.create(text=j.result)
+            else:
+                messages.error(
+                    request, "Shorten the response to 3000 characters first."
+                )
         elif action == "generate" and studio and edit and configured:
             if used >= capacity[1]:
                 messages.error(request, "Monthly generation limit reached.")
@@ -303,3 +362,11 @@ def download(request, pk):
     if not j.asset:
         raise PermissionDenied
     return FileResponse(j.asset.open(), as_attachment="download" in request.GET)
+
+
+def health(request):
+    from django.db import connection
+
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT 1")
+    return JsonResponse({"ok": True})

@@ -1,4 +1,5 @@
 from django.test import TestCase
+
 from . import models as d
 
 
@@ -31,20 +32,30 @@ class Flow(TestCase):
                 action="save",
                 **{
                     k: "test"
-                    for k in "name industry products audience markets voice languages objectives".split()
+                    for k in [
+                        "name",
+                        "industry",
+                        "products",
+                        "audience",
+                        "markets",
+                        "voice",
+                        "languages",
+                        "objectives",
+                    ]
                 },
             ),
         )
         self.assertEqual(self.s.brand_set.count(), 1)
 
     def test_sources(self):
-        from .providers import run
         from unittest.mock import patch
+
+        from .providers import run
 
         self.test_brand()
         j = self.s.brand_set.first().job_set.create(kind="research")
         with patch("core.providers.call") as call:
-            part = dict(type="output_text", text="topic", annotations=[])
+            part: dict = dict(type="output_text", text="topic", annotations=[])
             call.return_value.json.return_value = dict(
                 status="completed", output=[dict(type="message", content=[part])]
             )
@@ -57,8 +68,9 @@ class Flow(TestCase):
             self.assertEqual(j.state, "Complete")
 
     def test_image(self):
-        from .media import generate
         from unittest.mock import Mock, patch
+
+        from .media import generate
 
         with patch("core.media.save") as save:
             api = Mock()
@@ -69,8 +81,9 @@ class Flow(TestCase):
             save.assert_called_once_with(j, b"a", "png")
 
     def test_video(self):
-        from .media import video
         from unittest.mock import Mock, patch
+
+        from .media import video
 
         self.test_brand()
         with patch.dict("os.environ", OPENAI_API_KEY="fixture"):
@@ -89,7 +102,9 @@ class Flow(TestCase):
 
     def test_publish(self):
         from unittest.mock import patch
+
         from django.utils import timezone
+
         from .publishing import publish
 
         self.test_brand()
@@ -149,7 +164,16 @@ class Flow(TestCase):
                 action="save",
                 **{
                     k: "two"
-                    for k in "name industry products audience markets voice languages objectives".split()
+                    for k in [
+                        "name",
+                        "industry",
+                        "products",
+                        "audience",
+                        "markets",
+                        "voice",
+                        "languages",
+                        "objectives",
+                    ]
                 },
             ),
         )
@@ -161,3 +185,104 @@ class Flow(TestCase):
         self.test_brand()
         for page in nav:
             self.assertEqual(self.client.get(self.url(page)).status_code, 200)
+
+    def test_worker_command(self):
+        from unittest.mock import patch
+
+        from django.core.management import call_command
+
+        self.test_brand()
+        j = d.Job.objects.create(kind="content", brand=d.Brand.objects.get())
+        with patch("core.providers.call") as call:
+            call.return_value.json.return_value = dict(
+                status="completed",
+                output=[
+                    dict(
+                        type="message", content=[dict(type="output_text", text="copy")]
+                    )
+                ],
+            )
+            call_command("worker")
+        j.refresh_from_db()
+        self.assertEqual(j.state, "Complete")
+        self.client.post(self.url("content"), dict(action="use", id=j.pk))
+        self.assertEqual(d.Post.objects.get().text, "copy")
+
+    def test_signup(self):
+        import secrets
+
+        self.client.logout()
+        password = secrets.token_urlsafe()
+        self.client.post(
+            "/register/",
+            dict(username="newuser", password1=password, password2=password),
+        )
+        self.assertTrue(self.client.login(username="newuser", password=password))
+        self.assertEqual(self.client.get(self.url("overview")).status_code, 404)
+        self.assertEqual(self.client.get("/", follow=True).status_code, 200)
+
+    def test_signed_subscription(self):
+        import hmac
+        import json
+        import time
+        from unittest.mock import patch
+
+        self.s.customer = "cus_test"
+        self.s.save()
+        t = int(time.time())
+        body = json.dumps(
+            dict(
+                id="evt_test",
+                object="event",
+                type="customer.subscription.updated",
+                created=t,
+                data=dict(
+                    object=dict(
+                        object="subscription",
+                        customer="cus_test",
+                        status="active",
+                        items=dict(
+                            object="list", data=[dict(price=dict(id="price_test"))]
+                        ),
+                    )
+                ),
+            )
+        )
+        sig = hmac.digest(b"fixture", f"{t}.{body}".encode(), "sha256").hex()
+        with patch.dict(
+            "os.environ", STRIPE_WEBHOOK_SECRET="fixture", PRICE_PRO="price_test"
+        ):
+            for _ in range(2):
+                self.assertEqual(
+                    self.client.post(
+                        "/stripe/",
+                        body,
+                        content_type="application/json",
+                        HTTP_STRIPE_SIGNATURE=f"t={t},v1={sig}",
+                    ).status_code,
+                    200,
+                )
+        self.s.refresh_from_db()
+        self.assertEqual(self.s.plan, "Pro")
+        self.assertEqual(self.s.event_set.count(), 1)
+
+    def test_client_roles(self):
+        self.s.plan = "Agency"
+        self.s.save()
+        self.client.post(self.url("clients"), dict(action="client", name="client"))
+        child = self.s.workspace_set.get()
+        viewer = d.User.objects.create_user("reader")
+        self.client.post(
+            f"/{child.pk}/team/",
+            dict(action="member", username="reader", role="Viewer"),
+        )
+        self.client.force_login(viewer)
+        self.assertEqual(self.client.get(f"/{child.pk}/overview/").status_code, 200)
+        self.assertEqual(self.client.get(self.url("overview")).status_code, 404)
+        self.assertEqual(
+            self.client.post(
+                f"/{child.pk}/team/",
+                dict(action="member", username="reader", role="Editor"),
+            ).status_code,
+            403,
+        )

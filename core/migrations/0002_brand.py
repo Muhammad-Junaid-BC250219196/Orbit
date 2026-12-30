@@ -5,30 +5,42 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('core', '0001_initial'),
+        ("core", "0001_initial"),
     ]
 
     operations = [
         migrations.CreateModel(
-            name='Brand',
+            name="Brand",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('name', models.CharField(max_length=120)),
-                ('website', models.URLField(blank=True)),
-                ('industry', models.CharField(max_length=120)),
-                ('products', models.TextField()),
-                ('audience', models.CharField(max_length=120)),
-                ('markets', models.CharField(max_length=120)),
-                ('voice', models.CharField(max_length=120)),
-                ('languages', models.CharField(max_length=120)),
-                ('objectives', models.TextField()),
-                ('competitors', models.TextField(blank=True)),
-                ('profiles', models.TextField(blank=True)),
-                ('visual_guidelines', models.TextField(blank=True)),
-                ('knowledge', models.TextField(blank=True)),
-                ('space', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to='core.workspace')),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                ("name", models.CharField(max_length=120)),
+                ("website", models.URLField(blank=True)),
+                ("industry", models.CharField(max_length=120)),
+                ("products", models.TextField()),
+                ("audience", models.CharField(max_length=120)),
+                ("markets", models.CharField(max_length=120)),
+                ("voice", models.CharField(max_length=120)),
+                ("languages", models.CharField(max_length=120)),
+                ("objectives", models.TextField()),
+                ("competitors", models.TextField(blank=True)),
+                ("profiles", models.TextField(blank=True)),
+                ("visual_guidelines", models.TextField(blank=True)),
+                ("knowledge", models.TextField(blank=True)),
+                (
+                    "space",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE, to="core.workspace"
+                    ),
+                ),
             ],
         ),
     ]

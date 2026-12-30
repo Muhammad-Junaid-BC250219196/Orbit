@@ -1,11 +1,16 @@
-import os, secrets, time, requests
+import os
+import secrets
+import time
 from urllib.parse import urlencode
+
+import requests
 from cryptography.fernet import Fernet
-from django.utils import timezone
-from django.contrib.auth.decorators import login_required
-from django.shortcuts import get_object_or_404, redirect
-from django.http import HttpResponseBadRequest
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.http import HttpResponseBadRequest
+from django.shortcuts import get_object_or_404, redirect
+from django.utils import timezone
+
 from .models import Brand
 
 

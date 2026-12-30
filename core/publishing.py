@@ -1,8 +1,11 @@
-import os, requests
+import os
+
+import requests
 from django.db import transaction
 from django.utils import timezone
-from .models import Workspace, Post
+
 from .linkedin import cipher
+from .models import Post, Workspace
 
 
 def send(p):

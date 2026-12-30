@@ -5,40 +5,57 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('core', '0006_post_account_post_due_post_external_post_version'),
+        ("core", "0006_post_account_post_due_post_external_post_version"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='workspace',
-            name='agency',
-            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.CASCADE, to='core.workspace'),
+            model_name="workspace",
+            name="agency",
+            field=models.ForeignKey(
+                blank=True,
+                null=True,
+                on_delete=django.db.models.deletion.CASCADE,
+                to="core.workspace",
+            ),
         ),
         migrations.AddField(
-            model_name='workspace',
-            name='billing_time',
+            model_name="workspace",
+            name="billing_time",
             field=models.BigIntegerField(default=0),
         ),
         migrations.AddField(
-            model_name='workspace',
-            name='customer',
+            model_name="workspace",
+            name="customer",
             field=models.CharField(blank=True, max_length=120, null=True, unique=True),
         ),
         migrations.AddField(
-            model_name='workspace',
-            name='plan',
-            field=models.CharField(default='Free', max_length=20),
+            model_name="workspace",
+            name="plan",
+            field=models.CharField(default="Free", max_length=20),
         ),
         migrations.CreateModel(
-            name='Event',
+            name="Event",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('reference', models.CharField(max_length=255, unique=True)),
-                ('created', models.DateTimeField(auto_now_add=True)),
-                ('kind', models.CharField(max_length=120)),
-                ('space', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to='core.workspace')),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                ("reference", models.CharField(max_length=255, unique=True)),
+                ("created", models.DateTimeField(auto_now_add=True)),
+                ("kind", models.CharField(max_length=120)),
+                (
+                    "space",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE, to="core.workspace"
+                    ),
+                ),
             ],
         ),
     ]

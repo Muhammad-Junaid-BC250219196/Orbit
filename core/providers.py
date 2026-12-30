@@ -1,6 +1,8 @@
-import os, requests
-from django.core.validators import URLValidator
+import os
+
+import requests
 from django.core.exceptions import ValidationError
+from django.core.validators import URLValidator
 from django.forms.models import model_to_dict
 
 tasks = {
