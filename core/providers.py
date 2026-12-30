@@ -23,6 +23,10 @@ def call(path, payload=None):
 
 
 def run(j):
+    from .media import video
+
+    if j.kind == "videos":
+        return video(j, call)
     from .media import generate
 
     if j.kind == "images":
@@ -72,3 +76,4 @@ tasks.update(
     images="Image",
     content="Write platform-specific social copy with hook, caption, CTA and hashtags. Follow requested language, tone and editing directions.",
 )
+tasks["videos"] = "Video"

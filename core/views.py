@@ -48,6 +48,9 @@ nav.update(
 nav.update(campaigns="Campaigns", content="Content studio", images="Image studio")
 
 
+nav.update(videos="Video studio")
+
+
 @login_required
 @transaction.atomic
 def panel(request, w, page):
@@ -93,6 +96,7 @@ def panel(request, w, page):
             form.fields["campaign"].queryset = brand.campaign_set.all()
         else:
             rows = collection
+
     if request.method == "POST":
         if action == "switch":
             request.session[f"b{w}"] = get_object_or_404(
@@ -118,6 +122,17 @@ def panel(request, w, page):
             obj.save()
             request.session[f"b{w}"] = obj.pk
             return redirect(f"/{w}/{page}/")
+
+        elif action == "generate" and studio and edit and configured:
+            brand.job_set.create(kind=page, prompt=data.get("prompt", "")[:6000])
+        elif action == "accept" and approve and studio:
+            j = get_object_or_404(
+                brand.job_set, pk=data["id"], kind=page, state="Complete"
+            )
+            j.approved = True
+            j.save()
+        elif action == "submit" and brand and edit:
+            brand.post_set.filter(pk=data["id"], status="Draft").update(status="Review")
         elif action == "pause" and owner:
             space.paused = not space.paused
             space.save()

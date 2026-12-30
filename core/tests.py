@@ -67,3 +67,17 @@ class Flow(TestCase):
             j.brand.visual_guidelines = "minimal"
             generate(j, api)
             save.assert_called_once_with(j, b"a", "png")
+
+    def test_video(self):
+        from .media import video
+        from unittest.mock import Mock, patch
+
+        self.test_brand()
+        with patch.dict("os.environ", OPENAI_API_KEY="fixture"):
+            self.client.post(self.url("videos"), dict(action="generate", prompt="test"))
+        j = d.Job.objects.get()
+        api = Mock()
+        api.return_value.json.return_value = dict(id="v", status="queued")
+        video(j, api)
+        self.assertEqual(j.state, "Polling")
+        self.assertFalse(j.asset)

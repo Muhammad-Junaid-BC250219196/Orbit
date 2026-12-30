@@ -4,8 +4,8 @@ from core.providers import run
 import logging
 class Command(BaseCommand):
  def handle(self,**opts):
-  for j in Job.objects.filter(state='Queued').order_by('pk')[:20]:
-   if Job.objects.filter(pk=j.pk,state='Queued').update(state='Running'):
+  for j in Job.objects.filter(state__in=['Queued','Polling']).order_by('pk')[:20]:
+   if Job.objects.filter(pk=j.pk,state=j.state).update(state='Running'):
     try:
      run(j)
      j.save()

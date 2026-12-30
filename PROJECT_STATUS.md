@@ -2,3 +2,4 @@
 2. Partially implemented — tested brand creation, editable knowledge and switching. Automated profiling pending.
 3. Partially implemented — OpenAI search, profile analysis and strategy awaiting credentials. Citation gate tested with fixtures. No recurring discovery or independent fact verification.
 4. Partially implemented — campaign drafts, revisions, text and private image workflow. Image decoding fixture tested. No asset editor.
+5. Partially implemented — video submission and polling, pending state tested. Requires compatible OpenAI video access. No voiceover or timeline editor.

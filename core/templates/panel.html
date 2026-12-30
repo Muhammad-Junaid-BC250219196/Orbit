@@ -15,10 +15,11 @@
 
 {% if page == 'providers' or studio %}<section><b>OpenAI</b> · {% if configured %}Key configured{% else %}Set OPENAI_API_KEY on the server to enable generation.{% endif %}
 {% if studio and edit and configured %}<form method=post>{% csrf_token %}<textarea name=prompt placeholder="Describe your goals or add instructions"></textarea><button name=action value=generate>Generate {{title|lower}}</button></form>{% endif %}</section>{% endif %}
-{% for j in jobs %}<section><b>{{j.state}}</b> · {{j.created}}<p>{{j.prompt}}</p>{{j.result|linebreaks}}{% if j.asset %}<img width="100%" src="/media/{{j.pk}}/"><a href="/media/{{j.pk}}/?download">Download</a>{% endif %}{% for source in j.source_set.all %}<p><a href="{{source.url}}" rel=noreferrer>{{source.title}}</a></p>{% endfor %}
+{% for j in jobs %}<section><b>{{j.state}}</b> · {{j.created}}<p>{{j.prompt}}</p>{{j.result|linebreaks}}{% if j.asset %}{% if page == "videos" %}<video controls width="100%" src="/media/{{j.pk}}/"></video>{% else %}<img width="100%" src="/media/{{j.pk}}/">{% endif %}<a href="/media/{{j.pk}}/?download">Download</a>{% endif %}{% for source in j.source_set.all %}<p><a href="{{source.url}}" rel=noreferrer>{{source.title}}</a></p>{% endfor %}
 {% if j.approved %}Approved{% elif approve and j.state == 'Complete' %}<form method=post>{% csrf_token %}<input type=hidden name=id value="{{j.pk}}"><button name=action value=accept>Approve</button></form>{% endif %}</section>{% endfor %}
 
 {% if page == 'content' %}<h2>Post editor</h2>{% for p in posts %}<section>{{p.status}} · {{p.campaign|default:'Organic'}}{{p.text|linebreaks}}{% if edit %}<a href="?id={{p.pk}}">Edit</a>{% if p.status == 'Draft' %}<form method=post>{% csrf_token %}<input type=hidden name=id value="{{p.pk}}"><button name=action value=submit>Submit for review</button></form>{% endif %}{% endif %}</section>{% endfor %}{% endif %}
+
 {% if form %}<section><form method=post>{% csrf_token %}{{form.as_p}}<button name=action value=save>Save</button></form></section>{% endif %}
 {% for row in rows %}<section>{{row}}</section>{% endfor %}</main>
 <script>document.body.className=localStorage.dark||'';document.querySelectorAll('form').forEach(f=>f.onsubmit=()=>f.style.opacity='.55')</script>
