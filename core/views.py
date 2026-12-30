@@ -1,0 +1,66 @@
+import os
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth.forms import UserCreationForm
+from django.contrib.auth.decorators import login_required
+from django.db import transaction
+from django.core.exceptions import PermissionDenied
+from django.contrib import messages
+from django import forms
+from django_ratelimit.decorators import ratelimit
+from . import models as db
+
+product = os.getenv("PRODUCT", "Orbit")
+nav = {"overview": "Overview", "team": "Team"}
+
+
+@ratelimit(key="ip", rate="10/m", method="POST")
+@transaction.atomic
+def register(request):
+    form = UserCreationForm(request.POST or None)
+    if form.is_valid():
+        user = form.save()
+        db.Member.objects.create(
+            user=user,
+            space=db.Workspace.objects.create(name=user.username[:90] + "’s workspace"),
+            role="Owner",
+        )
+        return redirect("/login/")
+    return render(request, "auth.html", dict(form=form, signup=True))
+
+
+@login_required
+def home(request):
+    member = request.user.member_set.first()
+    if not member:
+        raise PermissionDenied
+    return redirect(f"/{member.space_id}/overview/")
+
+
+@login_required
+@transaction.atomic
+def panel(request, w, page):
+    member = get_object_or_404(request.user.member_set, space_id=w)
+    space = db.Workspace.objects.select_for_update().get(pk=w)
+    role = member.role
+    owner = role == "Owner"
+    edit = role in ["Owner", "Editor"]
+    approve = role in ["Owner", "Reviewer"]
+    title = nav.get(page)
+    if not title:
+        raise PermissionDenied
+    spaces = request.user.member_set.all()
+    data = request.POST
+    action = data.get("action")
+    form = None
+    rows = []
+    if request.method == "POST":
+        if action == "pause" and owner:
+            space.paused = not space.paused
+            space.save()
+        else:
+            raise PermissionDenied
+        db.Audit.objects.create(space=space, actor=request.user, action=action)
+        return redirect(request.path)
+    return render(
+        request, "panel.html", {**locals(), "nav": nav.items(), "product": product}
+    )

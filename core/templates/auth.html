@@ -1,0 +1,4 @@
+{% include "head.html" %}
+<main class="auth"><strong>◉ &nbsp; Social workspace</strong>
+<h1>{% if signup %}Create account{% else %}Welcome back{% endif %}</h1>
+<form method="post">{% csrf_token %}{{form.as_p}}<button>{% if signup %}Register{% else %}Sign in{% endif %}</button></form><p><a href="{% if signup %}/login/">Sign in{% else %}/register/">Create a workspace{% endif %}</a></p></main>

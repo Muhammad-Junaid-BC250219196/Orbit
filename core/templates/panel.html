@@ -1,0 +1,13 @@
+{% include "head.html" %}
+<aside><strong>◉ &nbsp;{{product}}</strong>
+<select aria-label="Workspace" onchange="location.href='/'+this.value+'/overview/'">{% for m in spaces %}<option value="{{m.space_id}}" {% if m.space_id == w %}selected{% endif %}>{{m.space}}</option>{% endfor %}</select>
+<nav>{% for key,label in nav %}<a class="{% if key == page %}active{% endif %}" href="/{{w}}/{{key}}/">{{label}}</a>{% endfor %}</nav>
+<form method=post action="/logout/">{% csrf_token %}{{request.user}} · {{role}} <button>Sign out</button></form></aside>
+<main><header>{{space}} &nbsp; / &nbsp; {{title}} <button onclick="document.body.classList.toggle('dark');localStorage.dark=document.body.className">◐ Theme</button></header>
+<h1>{{title}}</h1>
+{% for msg in messages %}<p role=alert>{{msg}}</p>{% endfor %}
+{% if page == 'overview' %}<section>Publishing {% if space.paused %}paused{% else %}enabled{% endif %}{% if owner %}<form method=post>{% csrf_token %}<button name=action value=pause>{% if space.paused %}Resume{% else %}Pause all{% endif %}</button></form>{% endif %}</section>{% endif %}
+{% if page == 'team' %}{% for m in space.member_set.all %}<section>{{m.user}} · {{m.role}}</section>{% endfor %}{% endif %}
+{% if form %}<section><form method=post>{% csrf_token %}{{form.as_p}}<button name=action value=save>Save</button></form></section>{% endif %}
+{% for row in rows %}<section>{{row}}</section>{% endfor %}</main>
+<script>document.body.className=localStorage.dark||'';document.querySelectorAll('form').forEach(f=>f.onsubmit=()=>f.style.opacity='.55')</script>

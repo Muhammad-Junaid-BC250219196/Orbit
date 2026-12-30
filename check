@@ -1,0 +1,8 @@
+set -e
+export LOCAL=1
+ruff format core/*.py config/*.py >/dev/null
+python manage.py makemigrations core >/dev/null
+python manage.py migrate >/dev/null
+python manage.py test -v0
+git add .
+git commit -qm "$1"
