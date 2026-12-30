@@ -8,6 +8,10 @@
 {% for msg in messages %}<p role=alert>{{msg}}</p>{% endfor %}
 {% if page == 'overview' %}<section>Publishing {% if space.paused %}paused{% else %}enabled{% endif %}{% if owner %}<form method=post>{% csrf_token %}<button name=action value=pause>{% if space.paused %}Resume{% else %}Pause all{% endif %}</button></form>{% endif %}</section>{% endif %}
 {% if page == 'team' %}{% for m in space.member_set.all %}<section>{{m.user}} · {{m.role}}</section>{% endfor %}{% endif %}
+
+{% if brands %}<form method=post action="/{{w}}/overview/">{% csrf_token %}<input type=hidden name=action value=switch><label>Active brand<select name=brand onchange="this.form.submit()">{% for b in brands %}<option value="{{b.pk}}" {% if brand == b %}selected{% endif %}>{{b}}</option>{% endfor %}</select></label></form>{% endif %}
+{% if not brand and page != 'brands' %}<section><h2>Set up your first brand</h2><p>Add your audience, voice and goals to start planning content.</p><a class=btn href="/{{w}}/brands/">+ Add brand</a></section>{% endif %}
+{% if page == 'brands' and edit %}<a class=btn href="?new">+ New brand</a>{% endif %}
 {% if form %}<section><form method=post>{% csrf_token %}{{form.as_p}}<button name=action value=save>Save</button></form></section>{% endif %}
 {% for row in rows %}<section>{{row}}</section>{% endfor %}</main>
 <script>document.body.className=localStorage.dark||'';document.querySelectorAll('form').forEach(f=>f.onsubmit=()=>f.style.opacity='.55')</script>

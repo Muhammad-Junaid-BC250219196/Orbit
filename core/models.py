@@ -5,12 +5,12 @@ F = m.ForeignKey
 C = m.CASCADE
 
 
-def name():
+def label():
     return m.CharField(max_length=120)
 
 
 class Workspace(m.Model):
-    name = name()
+    name = label()
     paused = m.BooleanField(default=True)
 
     def __str__(self):
@@ -20,7 +20,7 @@ class Workspace(m.Model):
 class Member(m.Model):
     user = F(User, C)
     space = F(Workspace, C)
-    role = name()
+    role = label()
 
     class Meta:
         unique_together = ("space", "user")
@@ -29,5 +29,25 @@ class Member(m.Model):
 class Audit(m.Model):
     space = F(Workspace, C)
     actor = F(User, m.SET_NULL, null=True)
-    action = name()
+    action = label()
     created = m.DateTimeField(auto_now_add=True)
+
+
+class Brand(m.Model):
+    space = F(Workspace, C)
+    name = label()
+    website = m.URLField(blank=True)
+    industry = label()
+    products = m.TextField()
+    audience = label()
+    markets = label()
+    voice = label()
+    languages = label()
+    objectives = m.TextField()
+    competitors = m.TextField(blank=True)
+    profiles = m.TextField(blank=True)
+    visual_guidelines = m.TextField(blank=True)
+    knowledge = m.TextField(blank=True)
+
+    def __str__(self):
+        return self.name

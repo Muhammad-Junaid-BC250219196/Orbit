@@ -23,3 +23,16 @@ class Flow(TestCase):
         )
         self.client.logout()
         self.assertEqual(self.client.get("/").status_code, 302)
+
+    def test_brand(self):
+        self.client.post(
+            self.url("brands"),
+            dict(
+                action="save",
+                **{
+                    k: "test"
+                    for k in "name industry products audience markets voice languages objectives".split()
+                },
+            ),
+        )
+        self.assertEqual(self.s.brand_set.count(), 1)

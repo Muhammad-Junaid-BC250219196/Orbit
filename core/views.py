@@ -36,6 +36,9 @@ def home(request):
     return redirect(f"/{member.space_id}/overview/")
 
 
+nav.update(brands="Brand intelligence")
+
+
 @login_required
 @transaction.atomic
 def panel(request, w, page):
@@ -53,8 +56,31 @@ def panel(request, w, page):
     action = data.get("action")
     form = None
     rows = []
+
+    brands = space.brand_set.all()
+    brand = brands.filter(pk=request.session.get(f"b{w}")).first() or brands.first()
+    if page == "brands" and edit:
+        form = forms.modelform_factory(db.Brand, exclude=["space"])(
+            data or None, instance=None if "new" in request.GET else brand
+        )
     if request.method == "POST":
-        if action == "pause" and owner:
+        if action == "switch":
+            request.session[f"b{w}"] = get_object_or_404(
+                brands, pk=data.get("brand")
+            ).pk
+        elif action == "save" and form is not None and edit:
+            if not form.is_valid():
+                return render(
+                    request,
+                    "panel.html",
+                    {**locals(), "nav": nav.items(), "product": product},
+                )
+            obj = form.save(commit=False)
+            obj.space = space
+            obj.save()
+            request.session[f"b{w}"] = obj.pk
+            return redirect(f"/{w}/{page}/")
+        elif action == "pause" and owner:
             space.paused = not space.paused
             space.save()
         else:
