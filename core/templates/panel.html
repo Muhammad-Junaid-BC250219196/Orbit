@@ -12,6 +12,11 @@
 {% if brands %}<form method=post action="/{{w}}/overview/">{% csrf_token %}<input type=hidden name=action value=switch><label>Active brand<select name=brand onchange="this.form.submit()">{% for b in brands %}<option value="{{b.pk}}" {% if brand == b %}selected{% endif %}>{{b}}</option>{% endfor %}</select></label></form>{% endif %}
 {% if not brand and page != 'brands' %}<section><h2>Set up your first brand</h2><p>Add your audience, voice and goals to start planning content.</p><a class=btn href="/{{w}}/brands/">+ Add brand</a></section>{% endif %}
 {% if page == 'brands' and edit %}<a class=btn href="?new">+ New brand</a>{% endif %}
+
+{% if page == 'providers' or studio %}<section><b>OpenAI</b> · {% if configured %}Key configured{% else %}Set OPENAI_API_KEY on the server to enable generation.{% endif %}
+{% if studio and edit and configured %}<form method=post>{% csrf_token %}<textarea name=prompt placeholder="Describe your goals or add instructions"></textarea><button name=action value=generate>Generate {{title|lower}}</button></form>{% endif %}</section>{% endif %}
+{% for j in jobs %}<section><b>{{j.state}}</b> · {{j.created}}<p>{{j.prompt}}</p>{{j.result|linebreaks}}{% for source in j.source_set.all %}<p><a href="{{source.url}}" rel=noreferrer>{{source.title}}</a></p>{% endfor %}
+{% if j.approved %}Approved{% elif approve and j.state == 'Complete' %}<form method=post>{% csrf_token %}<input type=hidden name=id value="{{j.pk}}"><button name=action value=accept>Approve</button></form>{% endif %}</section>{% endfor %}
 {% if form %}<section><form method=post>{% csrf_token %}{{form.as_p}}<button name=action value=save>Save</button></form></section>{% endif %}
 {% for row in rows %}<section>{{row}}</section>{% endfor %}</main>
 <script>document.body.className=localStorage.dark||'';document.querySelectorAll('form').forEach(f=>f.onsubmit=()=>f.style.opacity='.55')</script>

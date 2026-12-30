@@ -36,3 +36,22 @@ class Flow(TestCase):
             ),
         )
         self.assertEqual(self.s.brand_set.count(), 1)
+
+    def test_sources(self):
+        from .providers import run
+        from unittest.mock import patch
+
+        self.test_brand()
+        j = self.s.brand_set.first().job_set.create(kind="research")
+        with patch("core.providers.call") as call:
+            part = dict(type="output_text", text="topic", annotations=[])
+            call.return_value.json.return_value = dict(
+                status="completed", output=[dict(type="message", content=[part])]
+            )
+            with self.assertRaises(ValueError):
+                run(j)
+            part["annotations"].append(
+                dict(type="url_citation", title="test", url="https://example.org")
+            )
+            run(j)
+            self.assertEqual(j.state, "Complete")

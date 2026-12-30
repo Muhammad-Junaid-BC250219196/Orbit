@@ -1,2 +1,3 @@
 1. Partially implemented — Django sessions, membership isolation, role gates and overview. Access tests in core/tests.py.
 2. Partially implemented — tested brand creation, editable knowledge and switching. Automated profiling pending.
+3. Partially implemented — OpenAI search, profile analysis and strategy awaiting credentials. Citation gate tested with fixtures. No recurring discovery or independent fact verification.

@@ -1,3 +1,4 @@
+from .providers import tasks
 import os
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.forms import UserCreationForm
@@ -39,6 +40,11 @@ def home(request):
 nav.update(brands="Brand intelligence")
 
 
+nav.update(
+    research="AI research", strategy="Marketing strategy", providers="AI providers"
+)
+
+
 @login_required
 @transaction.atomic
 def panel(request, w, page):
@@ -63,6 +69,10 @@ def panel(request, w, page):
         form = forms.modelform_factory(db.Brand, exclude=["space"])(
             data or None, instance=None if "new" in request.GET else brand
         )
+
+    configured = bool(os.getenv("OPENAI_API_KEY"))
+    studio = brand and page in tasks
+    jobs = brand.job_set.filter(kind=page).order_by("-pk")[:25] if studio else []
     if request.method == "POST":
         if action == "switch":
             request.session[f"b{w}"] = get_object_or_404(
