@@ -581,7 +581,7 @@ class Flow(TestCase):
             with patch("core.networks.ready", return_value=False):
                 r = self.client.post(
                     f"/connect/{self.s.pk}/{key}/",
-                    {"url": host + "/" + example},
+                    {"url": host + "/" + example, "kind": "page"},
                     follow=True,
                 )
                 self.assertContains(r, "URL saved · Not connected")
@@ -726,3 +726,55 @@ class Flow(TestCase):
                 result = browser.post(path, data, **headers)
                 self.assertEqual(result.status_code, 302)
                 self.assertTrue(result.url.startswith("/authorize/"))
+
+    def test_facebook_numeric_profile(self):
+        from .connections import normalize
+
+        canonical = "https://facebook.com/profile.php?id=123456789012345"
+        self.assertEqual(
+            normalize(
+                "facebook",
+                "https://www.facebook.com/profile.php?id=123456789012345&ref=sharing",
+            ),
+            canonical,
+        )
+        self.assertEqual(
+            normalize("facebook", "m.facebook.com/people/Test-User/123456789012345/"),
+            canonical,
+        )
+        for url in [
+            "facebook.com/profile.php",
+            "facebook.com/profile.php?id=abc",
+            "facebook.com/profile.php?id=1&id=2",
+            "facebook.com.evil.example/profile.php?id=123",
+        ]:
+            with self.assertRaises(ValueError):
+                normalize("facebook", url)
+
+    def test_personal_facebook_manual_flow(self):
+        from unittest.mock import patch
+
+        with patch("core.networks.ready", return_value=True):
+            path = f"/connect/{self.s.pk}/facebook/"
+            result = self.client.post(
+                path,
+                dict(kind="personal", url="www.facebook.com/profile.php?id=12345"),
+                follow=True,
+            )
+            self.assertContains(result, "Personal profile saved")
+            self.assertNotContains(result, "Authorize with Facebook")
+            self.assertFalse(d.Account.objects.exists())
+        self.client.post(
+            self.url("brands") + "?new&type=personal",
+            dict(action="save", name="Sam", industry="Design"),
+        )
+        b = d.Brand.objects.get()
+        self.assertEqual(d.ConnectionRequest.objects.get().brand, b)
+        p = b.post_set.create(text="My caption", status="Review")
+        self.assertNotContains(self.client.get(self.url("review")), "Copy caption")
+        self.client.post(self.url("review"), dict(action="Approve", id=p.pk, version=0))
+        calendar = self.client.get(self.url("calendar"))
+        self.assertContains(calendar, "Copy caption")
+        self.assertContains(calendar, "https://facebook.com/profile.php?id=12345")
+        p.refresh_from_db()
+        self.assertEqual(p.status, "Approved")

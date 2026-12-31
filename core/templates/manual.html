@@ -1,0 +1,7 @@
+<div class="linked"><h3>Share manually</h3>
+<p>Copy your approved caption, download the attachment if needed, then publish in the app. Orbit won’t mark this as published.</p>
+<textarea aria-label="Approved caption" readonly id="caption-{{p.pk}}" hidden>{{p.text}}</textarea>
+<button type="button" onclick="const box=document.getElementById('caption-{{p.pk}}');const fallback=()=>{box.hidden=false;box.select();this.textContent='Select and copy'};if(navigator.clipboard){navigator.clipboard.writeText(box.value).then(()=>this.textContent='Copied').catch(fallback)}else{fallback()}">Copy caption</button>
+{% if p.media_id %}<a class="btn" href="/media/{{p.media_id}}/?download">Download media</a>{% endif %}
+{% for name,url in manual_links %}<p><a href="{{url}}" target="_blank" rel="noopener noreferrer">Open {{name}} profile ↗</a></p>{% endfor %}
+</div>

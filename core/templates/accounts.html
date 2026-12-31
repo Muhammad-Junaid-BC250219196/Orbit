@@ -6,13 +6,13 @@
 <a class=btn href="/{{w}}/content/">Create a post</a> <a href="/{{w}}/research/">Find topics</a></section>{% endif %}
 <h2>Connect your professional accounts</h2>
 {% if owner %}
-<p>Choose a platform, enter your profile URL and approve access. {% if not brand %}Your first connection can create a personal profile for you.{% endif %}</p>
+<p>Save a profile link for manual sharing. Automatic publishing requires a supported account and platform authorization. {% if not brand %}Your first connection can create a personal profile for you.{% endif %}</p>
 <div class="channels socialgrid">{% for c in channels %}<section>
 <div class="icon {{c.key}}" aria-hidden=true>{{c.icon}}</div>
 <h3>{{c.name}}</h3>
-{% if c.pending %}<p>URL saved · Not connected</p>{% endif %}
-<a class="btn" href="/connect/{{w}}/{{c.key}}/">Connect {{c.name}}</a>
-{% if not c.ready %}<small>Authorization not enabled yet</small>{% endif %}
+{% if c.pending %}<p>{% if c.pending.manual %}Personal profile · Manual sharing{% else %}URL saved · Not connected{% endif %}</p><a href="{{c.pending.url}}" rel="noopener noreferrer" target="_blank">Open profile ↗</a>{% endif %}
+<a class="btn" href="/connect/{{w}}/{{c.key}}/">{% if c.pending and not c.ready or c.pending.manual %}Edit saved link{% else %}Connect {{c.name}}{% endif %}</a>
+{% if not c.ready and not c.pending.manual %}<small>Authorization not enabled yet</small>{% endif %}
 </section>{% endfor %}</div>
 {% else %}<p>Ask your workspace owner to connect an account.</p>{% endif %}
 {% endif %}

@@ -180,6 +180,7 @@ class ProviderKey(m.Model):
 
 
 class ConnectionRequest(m.Model):
+    manual = m.BooleanField(default=False)
     owner = F(User, C)
     space = F(Workspace, C)
     brand = F(Brand, C, null=True)

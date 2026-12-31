@@ -4,7 +4,7 @@ import json
 import re
 import secrets
 import time
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 import requests
 from cryptography.fernet import InvalidToken
@@ -27,7 +27,7 @@ platforms = {
         "Facebook",
         "facebook.com",
         "yourpage",
-        "Use a Facebook Page you manage. Personal timelines cannot publish through Orbit.",
+        "Personal profiles support manual sharing. Only a Facebook Page you manage can use automatic publishing.",
         "f",
     ),
     "instagram": (
@@ -85,6 +85,13 @@ def normalize(key, raw):
     if link.scheme not in ["http", "https"] or domain != host:
         raise ValueError()
     path = link.path.strip("/")
+    if key == "facebook" and path == "profile.php":
+        ids = parse_qs(link.query, keep_blank_values=True).get("id", [])
+        if len(ids) != 1 or not re.fullmatch(r"[1-9][0-9]{0,24}", ids[0]):
+            raise ValueError()
+        return "https://facebook.com/profile.php?id=" + ids[0]
+    if key == "facebook" and re.fullmatch(r"people/[\w.-]+/[1-9][0-9]{0,24}", path):
+        return "https://facebook.com/profile.php?id=" + path.split("/")[-1]
     if key == "linkedin":
         if not path.startswith("in/"):
             raise ValueError()
@@ -165,6 +172,9 @@ def begin(request, w, key):
     )
     pending = rows.first()
     value = pending.url if pending else ""
+    manual = key == "facebook" and (
+        pending.manual if pending else (not brand or brand.personal)
+    )
     error = ""
     if request.method == "POST":
         if request.POST.get("profile", "") != str(brand.pk if brand else ""):
@@ -173,10 +183,16 @@ def begin(request, w, key):
             rows.delete()
             return redirect(f"/{w}/social/")
         value = request.POST.get("url", "")
+        manual = (
+            key == "facebook"
+            and request.POST.get("kind", "personal" if manual else "page") == "personal"
+        )
         try:
             value = normalize(key, value)
         except ValueError:
             error = f"Enter the {name} profile URL like https://{host}/{example}."
+            if key == "facebook":
+                error = "Use facebook.com/username or facebook.com/profile.php?id=123456789. Copy the full profile link, including the numeric ID."
         if not error:
             with transaction.atomic():
                 Workspace.objects.select_for_update().get(pk=w)
@@ -186,6 +202,7 @@ def begin(request, w, key):
                     space=space,
                     brand=brand,
                     platform=key,
+                    manual=manual,
                     url=value,
                     nonce=secrets.token_urlsafe(32),
                 )
@@ -195,6 +212,8 @@ def begin(request, w, key):
         "connect.html",
         dict(
             stage="url",
+            manual=manual,
+            ready=networks.ready(key),
             name=name,
             icon=icon,
             hint=hint,
@@ -228,7 +247,7 @@ def authorize(request, nonce):
     p = pending_for(request, nonce)
     key = p.platform
     name, _, _, hint, icon = platforms[key]
-    ready = networks.ready(key)
+    ready = not p.manual and networks.ready(key)
     if request.method == "POST" and valid(p) and ready:
         return networks.start(request, p)
     return render(
@@ -287,6 +306,8 @@ def callback(request, key):
         ):
             raise ValueError()
         expected = p.url.split("/")[-1].lstrip("@").casefold()
+        if key == "facebook" and urlsplit(p.url).path == "/profile.php":
+            expected = parse_qs(urlsplit(p.url).query)["id"][0]
         choices = []
         for subject, name, token, target, handle, bio in networks.identities(
             key, data["access_token"]

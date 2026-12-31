@@ -211,6 +211,16 @@ def panel(request, w, page):
         posts = posts.filter(status="Review")
     if brand and page == "calendar":
         posts = posts.exclude(status__in=["Draft", "Review"]).order_by("due")
+        if owner:
+            from .connections import platforms
+
+            manual_links = [
+                (platforms[row.platform][0], row.url)
+                for row in brand.connectionrequest_set.filter(
+                    owner=request.user, space=space
+                )
+                if row.platform in platforms
+            ]
 
     if brand and page in ["overview", "analytics"]:
         from django.db.models import Count
@@ -436,6 +446,10 @@ def panel(request, w, page):
             obj.space = space
             obj.personal = personal_mode
             obj.save()
+            if not brand and owner:
+                db.ConnectionRequest.objects.filter(
+                    owner=request.user, space=space, brand=None
+                ).update(brand=obj)
             member.active_profile = obj
             member.save(update_fields=["active_profile"])
             request.session[f"b{w}"] = obj.pk

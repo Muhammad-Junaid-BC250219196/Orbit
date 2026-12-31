@@ -24,9 +24,12 @@
 {% if page == 'review' or page == 'calendar' %}
 {% if not live or space.paused %}<section>Delivery paused. Scheduled posts stay in the queue.</section>{% endif %}
 {% for p in posts %}<section><b>{{p.status}}</b> · {{p.account|default:'Awaiting destination' }} {{p.due|default:''}} {{p.external}}{{p.text|linebreaks}}{% include 'preview.html' %}
+{% if p.status == "Approved" and owner and p.approved_version == p.version and p.approved_by_id %}
+{% include "manual.html" %}
+{% endif %}
 {% if approve %}<form method=post>{% csrf_token %}<input type=hidden name=active_brand value="{{brand.pk}}"><input type=hidden name=id value="{{p.pk}}"><input type=hidden name=version value="{{p.version}}">
 {% if p.status == 'Review' %}<button name=action value=Approve>Approve caption and attachments</button><button name=action value=Reject>Return to drafts</button>
-{% elif p.status == 'Approved' and owner %}{% if brand.account_set.exists %}<select name=account>{% for a in brand.account_set.all %}<option value="{{a.pk}}">{{a}}</option>{% endfor %}</select><label>Publish publicly at (UTC)<input required type=datetime-local name=due></label><button name=action value=Schedule>Schedule</button>{% else %}<a href="/{{w}}/social/">Connect LinkedIn to schedule</a>{% endif %}
+{% elif p.status == 'Approved' and owner %}{% if brand.account_set.exists %}<select name=account>{% for a in brand.account_set.all %}<option value="{{a.pk}}">{{a}}</option>{% endfor %}</select><label>Publish publicly at (UTC)<input required type=datetime-local name=due></label><button name=action value=Schedule>Schedule</button>{% else %}<a href="/{{w}}/social/">Manage accounts for automatic scheduling</a>{% endif %}
 {% elif p.status == 'Scheduled' or p.status == 'Reconnect required' %}<button name=action value=Cancel>Cancel schedule</button>{% endif %}</form>{% endif %}</section>{% empty %}<section>No posts here yet. <a href="/{{w}}/content/">Open content studio</a></section>{% endfor %}{% endif %}
 
 {% if stats %}<div class=stats>{% for label,count in stats %}<section>{{label}}<strong>{{count}}</strong></section>{% endfor %}</div>

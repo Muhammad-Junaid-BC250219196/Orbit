@@ -3,22 +3,39 @@
 <main class="auth linkflow">
 <a href="/{{w}}/social/">← Social accounts</a>
 {% for msg in messages %}<p role=alert>{{msg}}</p>{% endfor %}
-<p class="steps">{% if stage == 'url' %}1 · Profile URL{% elif stage == 'authorize' %}2 · Authorization{% else %}3 · Confirm account{% endif %}</p>
+<p class="steps">{% if stage == 'url' %}1 · Profile URL{% elif stage == 'authorize' and not ready %}2 · Saved profile{% elif stage == 'authorize' %}2 · Authorization{% else %}3 · Confirm account{% endif %}</p>
 <h1>Connect {{name}}</h1>
 <p>{{hint}}</p>
 {% if stage == 'url' %}
 <form method=post>{% csrf_token %}<input type=hidden name=profile value="{{brand.pk}}">
+{% if name == "Facebook" %}
+<label>Account type<select name=kind><option value=personal {% if manual %}selected{% endif %}>Personal profile · manual sharing</option><option value=page {% if not manual %}selected{% endif %}>Facebook Page · administrator access</option></select></label>
+<p>Paste a username link or a link ending in <code>profile.php?id=123456789</code>.</p>
+{% endif %}
 <label for="url">{{name}} profile URL</label>
 <input name=url id=url inputmode=url required maxlength=500 placeholder="{{example}}" value="{{value}}" autofocus>
 {% if error %}<p role=alert>{{error}}</p>{% endif %}
-<p>Orbit will ask for permission on {{name}}. Never enter your social password here.</p>
+{% if not ready %}<p>You can save this link for manual sharing. Automatic posting is unavailable until Orbit enables {{name}} authorization.</p>{% endif %}
 <button>Continue →</button>
 {% if pending %}<button class=quiet name=cancel value=1 formnovalidate>Remove saved URL</button>{% endif %}</form>
 {% elif stage == 'authorize' %}
 <p><b>{{pending.url}}</b></p>
 {% if not ready %}
+{% if pending.manual %}
+<h2>Personal profile saved</h2>
+<p>Facebook requires you to publish on your own timeline. No permission request is needed for manual sharing.</p>
+{% else %}
 <h2>URL saved · Not connected</h2>
-<p>Orbit is waiting for {{name}} developer setup. Authorization is unavailable until the app administrator enables this channel. Your URL is saved for when you return.</p>
+<p>Your link is saved. Orbit needs a registered {{name}} app before it can request access. Re-entering the link won’t enable automatic posting.</p>
+{% endif %}
+{% if brand %}
+<p>Write a draft and submit it for review. After approval, open Content calendar to copy the caption, download any media and open your profile to publish.</p>
+<a class=btn href="/{{w}}/content/">Create a draft</a> <a href="/{{w}}/calendar/">Content calendar</a>
+{% else %}
+<p>Set up your personal profile using your name and niche to prepare drafts for manual sharing.</p>
+<a class=btn href="/{{w}}/brands/?new&amp;type=personal">Set up personal profile</a>
+{% endif %}
+<p><a href="{{pending.url}}" target="_blank" rel="noopener noreferrer">Open saved {{name}} profile ↗</a></p>
 <a href="/{{w}}/social/">Back to accounts</a>
 {% elif expired %}
 <p>The link has expired. Confirm your profile URL again to get a fresh link.</p>
