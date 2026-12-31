@@ -55,7 +55,7 @@ platforms = {
         "YouTube",
         "youtube.com",
         "@yourchannel",
-        "Use your channel handle or channel ID for video uploads.",
+        "Choose the YouTube channel for your videos.",
         "▶",
     ),
     "x": (
@@ -69,7 +69,7 @@ platforms = {
         "Pinterest",
         "pinterest.com",
         "yourname",
-        "Use your profile URL, then choose one public board for image Pins.",
+        "Choose a public board for image Pins.",
         "P",
     ),
 }
@@ -136,12 +136,15 @@ def active(request, space):
 def cards(user, space, brand):
     saved = {
         p.platform: p
-        for p in ConnectionRequest.objects.filter(owner=user, space=space, brand=brand)
+        for p in ConnectionRequest.objects.filter(
+            owner=user, space=space, brand=brand
+        ).exclude(url="")
     }
     return [
         dict(
             key=k,
             name=v[0],
+            site="https://" + v[1] + "/",
             icon=v[4],
             hint=v[3],
             pending=saved.get(k),
@@ -170,6 +173,7 @@ def begin(request, w, key):
     rows = ConnectionRequest.objects.filter(
         owner=request.user, space=space, brand=brand, platform=key
     )
+    rows = rows.exclude(url="")
     pending = rows.first()
     value = pending.url if pending else ""
     manual = key == "facebook" and (
@@ -179,6 +183,27 @@ def begin(request, w, key):
     if request.method == "POST":
         if request.POST.get("profile", "") != str(brand.pk if brand else ""):
             return HttpResponseBadRequest("Active profile changed. Please reload.")
+        if request.POST.get("direct"):
+            if not networks.ready(key):
+                messages.info(
+                    request,
+                    f"{name} sign-in is unavailable. You can still prepare a draft.",
+                )
+                return redirect(f"/setup/{w}/{key}/")
+            with transaction.atomic():
+                Workspace.objects.select_for_update().get(pk=w)
+                ConnectionRequest.objects.filter(
+                    owner=request.user, space=space, brand=brand, platform=key, url=""
+                ).delete()
+                direct = ConnectionRequest.objects.create(
+                    owner=request.user,
+                    space=space,
+                    brand=brand,
+                    platform=key,
+                    url="",
+                    nonce=secrets.token_urlsafe(32),
+                )
+            return networks.start(request, direct)
         if request.POST.get("cancel"):
             rows.delete()
             return redirect(f"/{w}/social/")
@@ -248,6 +273,9 @@ def authorize(request, nonce):
     p = pending_for(request, nonce)
     key = p.platform
     name, _, _, hint, icon = platforms[key]
+    if not p.url:
+        messages.info(request, "Choose Connect again to restart sign-in.")
+        return redirect(f"/{p.space_id}/social/")
     ready = not p.manual and networks.ready(key)
     if request.method == "POST" and valid(p) and ready:
         return networks.start(request, p)
@@ -286,7 +314,7 @@ def callback(request, key):
             "Invalid or expired authorization. Start again from Social accounts."
         )
     p = pending_for(request, saved[3])
-    retry = f"/authorize/{p.nonce}/"
+    retry = f"/authorize/{p.nonce}/" if p.url else f"/{p.space_id}/social/"
     if not valid(p) or not request.GET.get("code"):
         messages.error(
             request, "Authorization cancelled or expired. No account was added."
@@ -314,10 +342,15 @@ def callback(request, key):
         for subject, name, token, target, handle, bio in networks.identities(
             key, data["access_token"]
         ):
-            if handle and expected not in [
-                handle.lstrip("@").casefold(),
-                subject.casefold(),
-            ]:
+            if (
+                expected
+                and handle
+                and expected
+                not in [
+                    handle.lstrip("@").casefold(),
+                    subject.casefold(),
+                ]
+            ):
                 continue
             if (
                 key == "youtube"
@@ -348,7 +381,7 @@ def callback(request, key):
     except (requests.RequestException, KeyError, TypeError, IndexError, ValueError):
         messages.error(
             request,
-            "No matching account was verified. Check the profile URL, the account you signed into and the permissions granted.",
+            "We could not verify the account. Try again with the correct account and allow the requested permissions.",
         )
         return redirect(retry)
     return redirect(f"/confirm/{p.nonce}/")

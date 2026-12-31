@@ -23,7 +23,7 @@
 </ol>
 </section>
 <section>
-<h2>Try it now</h2>
+<h2 id="draft">Try it now</h2>
 {% if brand %}<p>Prepare {{output}} for {{brand.name}} without waiting for authorization. No social sign-in or paid AI key is needed.</p>
 <form method="post" action="/setup/{{w}}/{{key}}/draft/">{% csrf_token %}<input type=hidden name=profile value="{{brand.pk}}">
 <label>Public search topic<input required maxlength=120 name=topic value="{{brand.industry}}"></label>

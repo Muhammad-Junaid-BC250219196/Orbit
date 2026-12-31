@@ -57,7 +57,7 @@ steps = [
     ),
     (
         "Link an account",
-        "In Social accounts, select Connect and paste your profile URL. Follow Complete setup if prompted. Approve access on the network and confirm the correct identity in Orbit.",
+        "In Social accounts, choose Connect. Sign in on the network, allow access and confirm your account in Orbit. For manual sharing, prepare a draft and publish it yourself.",
     ),
     (
         "Research a topic",
@@ -83,7 +83,7 @@ faq = [
     ),
     (
         "Why does my account say URL saved?",
-        "A link identifies a profile. Access begins after authorization. If authorization is unavailable, open Complete setup and ask the site administrator to configure the network app. Never share your password or app secret.",
+        "A saved link is a shortcut for manual sharing. To link an account, select Connect when available and approve access on the network.",
     ),
     (
         "Can I publish to my personal Facebook timeline?",

@@ -1,0 +1,23 @@
+{% include "head.html" %}
+<main class="auth linkflow">
+<a href="/{{w}}/social/">← Social accounts</a>
+<h1>Share on {{name}}</h1>
+{% if ready %}
+<p>{{hint}}</p>
+<form method="post" action="/connect/{{w}}/{{key}}/">{% csrf_token %}
+<input type=hidden name=profile value="{{brand.pk}}">
+<button name=direct value=1>Connect {{name}} →</button></form>
+{% else %}
+<p>Sign-in is unavailable. Prepare {{output}} here, then share it yourself.</p>
+{% endif %}
+{% if brand %}
+<form method="post" action="/setup/{{w}}/{{key}}/draft/">{% csrf_token %}
+<input type=hidden name=profile value="{{brand.pk}}">
+<label>Topic to search in Google News<input required maxlength=120 name=topic value="{{brand.industry}}"></label>
+<button>Prepare draft for review</button></form>
+<p>After approval, open the <a href="/{{w}}/calendar/">calendar</a> to copy your caption and download your media. Publish in {{name}}.</p>
+{% else %}
+<p>Add your name and niche to get your first draft ready.</p>
+<a class=btn href="/{{w}}/brands/?new&amp;type=personal">Create personal profile</a>
+{% endif %}
+</main>

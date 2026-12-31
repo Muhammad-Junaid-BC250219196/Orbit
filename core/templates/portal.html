@@ -39,8 +39,8 @@
 <p><a href="/channels/">Explore channel setup →</a></p></section>
 {% endif %}
 {% if page == "channels" %}
-<p>Start in <a href="/connect/">Social accounts</a>. Paste your profile link and follow the permission prompts. If the service is unavailable, open Complete setup for administrator instructions.</p>
-{% for key,name,g in channels %}<details id="{{key}}"><summary><img src="/static/site/{{key}}.svg" alt="">{{name}} · {{g.2}}</summary><p>{{g.4}}</p><p>{{g.8}}</p><a href="/connect/">Open Social accounts →</a></details>{% endfor %}
+<p>Start in <a href="/connect/">Social accounts</a>. Choose Connect and allow access on the network. If only manual sharing is available, create a draft and post it yourself.</p>
+{% for key,name,g in channels %}<details id="{{key}}"><summary><img src="/static/site/{{key}}.svg" alt="">{{name}} · {{g.2}}</summary><p>{{g.8}}</p><a href="/connect/">Open Social accounts →</a></details>{% endfor %}
 {% elif page == "plans" %}
 <div class="grid">{% for name,n in plans %}<article><h3>{{name}}</h3><p>{{n.0}} business profile{{n.0|pluralize}}<br>{{n.1}} AI jobs per month<br>{{n.2}} social accounts</p></article>{% endfor %}</div><p>Ask your workspace owner about pricing and upgrades. Plan limits apply across the workspace.</p>
 {% elif info %}{% for name,text in info %}<h3>{{name}}</h3><p>{{text}}</p>{% endfor %}

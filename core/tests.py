@@ -500,7 +500,7 @@ class Flow(TestCase):
         self.assertTrue(b.personal)
         self.assertEqual(b.products, "")
         self.assertContains(
-            self.client.get(self.url("social")), "Connect your professional accounts"
+            self.client.get(self.url("social")), "Choose a network"
         )
         self.client.post(
             self.url("content"), dict(action="save", text="My design tips")
@@ -576,8 +576,9 @@ class Flow(TestCase):
         from .connections import platforms
 
         page = self.client.get("/connect/", follow=True)
+        self.assertNotContains(page, "Complete setup")
         for key, (name, host, example, _, _) in platforms.items():
-            self.assertContains(page, "Connect " + name)
+            self.assertContains(page, name)
             with patch("core.networks.ready", return_value=False):
                 r = self.client.post(
                     f"/connect/{self.s.pk}/{key}/",
@@ -784,6 +785,13 @@ class Flow(TestCase):
 
         from .setup import guides
 
+        for key, guide in guides.items():
+            page = self.client.get(f"/setup/{self.s.pk}/{key}/?check=1")
+            self.assertNotContains(page, guide[0])
+            self.assertNotContains(page, "developer setup")
+        self.u.is_staff = True
+        self.u.save()
+
         with patch.dict(
             "os.environ",
             PUBLIC_URL="https://example.org",
@@ -907,3 +915,49 @@ class PortalTests(TestCase):
         )
         self.assertEqual(response.redirect_chain[-1][0], f"/{space.pk}/overview/")
         self.assertContains(self.client.get("/"), "Open dashboard")
+
+
+class DirectLogin(TestCase):
+    def test_direct(self):
+        from unittest.mock import patch
+        from urllib.parse import parse_qs, urlsplit
+
+        from cryptography.fernet import Fernet
+
+        user = d.User.objects.create_user("creator")
+        space = d.Workspace.objects.create(name="Creator")
+        d.Member.objects.create(user=user, space=space, role="Owner")
+        self.client.force_login(user)
+        path = f"/connect/{space.pk}/instagram/"
+        with patch("core.networks.ready", return_value=False):
+            self.assertRedirects(
+                self.client.post(path, {"direct": 1}), f"/setup/{space.pk}/instagram/"
+            )
+            self.assertFalse(d.ConnectionRequest.objects.exists())
+        with (
+            patch.dict(
+                "os.environ",
+                TOKEN_KEY=Fernet.generate_key().decode(),
+                META_ID="fixture",
+                META_SECRET="fixture",
+                PUBLIC_URL="https://testserver",
+            ),
+            patch("core.networks.exchange", return_value={"access_token": "test"}),
+            patch(
+                "core.networks.identities",
+                return_value=[("123", "Creator", "test", "", "myhandle", "bio")],
+            ),
+        ):
+            page = self.client.get(f"/{space.pk}/social/")
+            self.assertContains(page, "Connect Instagram")
+            target = urlsplit(self.client.post(path, {"direct": 1}).url)
+            self.assertEqual(target.hostname, "www.facebook.com")
+            state = parse_qs(target.query)["state"][0]
+            confirm = self.client.get(
+                "/oauth/instagram/?state=" + state + "&code=test"
+            ).url
+            self.assertContains(self.client.get(confirm), "myhandle")
+            self.assertFalse(d.Account.objects.exists())
+            self.client.post(confirm, {"choice": "0"})
+            self.assertTrue(d.Account.objects.get().brand.personal)
+            self.assertFalse(d.Post.objects.exists())

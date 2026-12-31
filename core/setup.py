@@ -104,6 +104,21 @@ def guide(request, w, key):
         raise Http404
     space = get_object_or_404(Workspace, pk=w)
     brand = active(request, space)
+    if not request.user.is_staff:
+        name, _, _, hint, _ = platforms[key]
+        return render(
+            request,
+            "share_guide.html",
+            dict(
+                w=w,
+                key=key,
+                name=name,
+                hint=hint,
+                brand=brand,
+                ready=networks.ready(key),
+                output=guides[key][3],
+            ),
+        )
     name, host, example, _, icon = platforms[key]
     (
         console,
@@ -118,9 +133,13 @@ def guide(request, w, key):
     ) = guides[key]
     prefix, _, _, scopes = networks.configs[key]
     ready = networks.ready(key)
-    saved = space.connectionrequest_set.filter(
-        owner=request.user, brand=brand, platform=key
-    ).first()
+    saved = (
+        space.connectionrequest_set.filter(
+            owner=request.user, brand=brand, platform=key
+        )
+        .exclude(url="")
+        .first()
+    )
     connected = brand and brand.account_set.filter(platform=key).exists()
     callbacks = [
         networks.callback_url(k)

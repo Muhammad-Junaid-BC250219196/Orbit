@@ -4,16 +4,24 @@
 {% if a.bio %}<details><summary>Profile bio</summary>{{a.bio}}</details>{% endif %}
 {% if owner %}<form method=post>{% csrf_token %}<input type=hidden name=active_brand value="{{brand.pk}}"><input type=hidden name=id value="{{a.pk}}"><button class=quiet name=action value=disconnect>Disconnect</button></form>{% endif %}</div>{% endfor %}
 <a class=btn href="/{{w}}/content/">Create a post</a> <a href="/{{w}}/research/">Find topics</a></section>{% endif %}
-<h2>Connect your professional accounts</h2>
 {% if owner %}
-<p>Save a profile link for manual sharing. Automatic publishing requires a supported account and platform authorization. {% if not brand %}Your first connection can create a personal profile for you.{% endif %}</p>
+<h2>Choose a network</h2>
+<p>Choose Connect to sign in on the network. For manual sharing, prepare a draft, copy the approved post and open the network to publish it yourself.</p>
 <div class="channels socialgrid">{% for c in channels %}<section>
-<div class="icon {{c.key}}" aria-hidden=true>{{c.icon}}</div>
+<img src="/static/site/{{c.key}}.svg" width="34" height="34" alt="" style="background:white;padding:5px;border-radius:9px">
 <h3>{{c.name}}</h3>
-{% if c.pending %}<p>{% if c.pending.manual %}Personal profile · Manual sharing{% else %}URL saved · Not connected{% endif %}</p><a href="{{c.pending.url}}" rel="noopener noreferrer" target="_blank">Open profile ↗</a>{% endif %}
-<a class="btn" href="/setup/{{w}}/{{c.key}}/">Complete setup →</a>
-<a class="setupguide" href="/connect/{{w}}/{{c.key}}/">{% if c.pending and not c.ready or c.pending.manual %}Edit saved link{% else %}Connect {{c.name}}{% endif %}</a>
-{% if not c.ready and not c.pending.manual %}<small>Manual sharing available · Admin setup pending</small>{% endif %}
+{% if c.ready %}
+<small>{{c.hint}}</small>
+<form method="post" action="/connect/{{w}}/{{c.key}}/" style="margin-top:auto;width:100%">{% csrf_token %}
+<input type=hidden name=profile value="{{brand.pk}}">
+<button class=btn name=direct value=1>Connect {{c.name}} →</button></form>
+{% else %}
+<small>Manual sharing only · Sign-in unavailable</small>
+<a class="btn" href="/setup/{{w}}/{{c.key}}/{% if request.user.is_staff %}#draft{% endif %}">Prepare a draft →</a>
+{% endif %}
+{% if c.pending %}<a href="{{c.pending.url}}" target="_blank" rel="noopener noreferrer">Open saved profile ↗</a>{% elif not c.ready %}<a href="{{c.site}}" target="_blank" rel="noopener noreferrer">Open {{c.name}} ↗</a>{% endif %}
+{% if not c.ready or c.key == "facebook" or c.pending %}<a href="/connect/{{w}}/{{c.key}}/">{% if c.pending %}Edit saved link{% else %}Save a profile link (optional){% endif %}</a>{% endif %}
+{% if request.user.is_staff %}<a href="/setup/{{w}}/{{c.key}}/#admin">Platform settings</a>{% endif %}
 </section>{% endfor %}</div>
 {% else %}<p>Ask your workspace owner to connect an account.</p>{% endif %}
 {% endif %}

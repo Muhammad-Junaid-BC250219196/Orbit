@@ -222,7 +222,7 @@ def panel(request, w, page):
                 for row in brand.connectionrequest_set.filter(
                     owner=request.user, space=space
                 )
-                if row.platform in platforms
+                if row.url and row.platform in platforms
             ]
 
     if brand and page in ["overview", "analytics"]:

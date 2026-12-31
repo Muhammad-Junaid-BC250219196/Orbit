@@ -4,10 +4,10 @@
 {% include "logo.html" %}
 <a href="/{{w}}/social/">← Social accounts</a>
 {% for msg in messages %}<p role=alert>{{msg}}</p>{% endfor %}
-<p class="steps">{% if stage == 'url' %}1 · Profile URL{% elif stage == 'authorize' and not ready %}2 · Saved profile{% elif stage == 'authorize' %}2 · Authorization{% else %}3 · Confirm account{% endif %}</p>
+<p class="steps">{% if stage == 'url' %}1 · Profile URL{% elif stage == 'authorize' and not ready %}2 · Saved profile{% elif stage == 'authorize' %}2 · Authorization{% else %}Confirm your account{% endif %}</p>
 <h1>Connect {{name}}</h1>
 <p>{{hint}}</p>
-{% if stage != 'confirm' %}<a class="setupguide" href="/setup/{{w}}/{{key}}/">Complete setup · Step-by-step guide →</a>{% endif %}
+
 {% if stage == 'url' %}
 <form method=post>{% csrf_token %}<input type=hidden name=profile value="{{brand.pk}}">
 {% if name == "Facebook" %}
@@ -28,7 +28,7 @@
 <p>Facebook requires you to publish on your own timeline. No permission request is needed for manual sharing.</p>
 {% else %}
 <h2>URL saved · Not connected</h2>
-<p>Your link is saved. Orbit needs a registered {{name}} app before it can request access. Re-entering the link won’t enable automatic posting.</p>
+<p>Your link is saved. Share manually until sign-in is available.</p>
 {% endif %}
 {% if brand %}
 <p>Write a draft and submit it for review. After approval, open Content calendar to copy the caption, download any media and open your profile to publish.</p>
@@ -51,21 +51,21 @@
 {% endif %}
 <p><a href="/connect/{{w}}/{{pending.platform}}/">Edit URL or restart</a></p>
 {% else %}
-<p>Requested profile · {{pending.url}}</p>
+{% if pending.url %}<p>Requested profile · {{pending.url}}</p>{% endif %}
 <p>Connecting to <b>{{brand|default:"a new personal profile"}}</b>. Your workspace team can access this connection according to their roles.</p>
 <form method=post>{% csrf_token %}
 {% for option in options %}<label class=choice><input type=radio name=choice value="{{forloop.counter0}}" required {% if options|length == 1 %}checked{% endif %}> <b>{{option.name}}</b>
-{% if option.handle %} · {{option.handle}}{% else %}<small>Check the name carefully. {{name}} did not provide a public handle to compare with your URL.</small>{% endif %}
+{% if option.handle %} · {{option.handle}}{% elif pending.url %}<small>Check the name carefully. {{name}} did not provide a public handle to compare with your URL.</small>{% endif %}
 {% if option.bio %}<small>{{option.bio}}</small>{% endif %}</label>{% endfor %}
-{% if options.0.bio %}<label><input type=checkbox name=include_bio> Use this bio for future drafts</label>{% endif %}
+<details><summary>Personalize your drafts (optional)</summary>{% if options.0.bio %}<label><input type=checkbox name=include_bio> Use this bio for future drafts</label>{% endif %}
 {% if not brand %}<label>Professional niche (optional)<input name=industry maxlength=120 placeholder="Professional development"></label>{% endif %}
 <label>Anything else to add? (optional)<textarea name=notes maxlength=1000 placeholder="Topics, writing style or goals"></textarea></label>
-<fieldset><legend>After connecting a new account</legend>
+</details>
 <label><input type=checkbox name=start checked> Prepare my first draft for approval</label>
 <p>Orbit will search Google News for this public topic. No paid AI credits are used.</p>
-<label>Search topic<input name=topic maxlength=120 value="{{brand.industry}}" placeholder="Use my professional niche"></label>
+<details><summary>Topic and daily drafts</summary><label>Search topic<input name=topic maxlength=120 value="{{brand.industry}}" placeholder="Use my professional niche"></label>
 <label><input type=checkbox name=daily> Also prepare a daily draft for this profile</label>
-<small>This replaces the profile’s daily topic and format. Manage it in AI research.</small></fieldset>
+<small>This replaces the profile’s daily topic and format. Manage it in AI research.</small></details>
 <p>Connecting won’t publish anything. You’ll approve and schedule each post.</p>
 <button>Confirm and connect</button><button name=cancel value=1 formnovalidate class=quiet>Cancel</button>
 </form>
