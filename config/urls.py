@@ -3,10 +3,9 @@ from django.contrib.auth.views import LoginView, LogoutView
 from django.urls import path
 from django_ratelimit.decorators import ratelimit
 
-from core import networks, runner
+from core import connections, runner
 from core import views as v
 from core.billing import webhook
-from core.linkedin import callback
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -24,14 +23,20 @@ urlpatterns = [
 ]
 urlpatterns.append(path("media/<int:pk>/", v.download))
 
-urlpatterns.append(path("oauth/linkedin/", callback))
 
 urlpatterns.append(path("stripe/", webhook))
 urlpatterns.append(path("api/v1/health/", v.health))
-urlpatterns.append(path("oauth/<slug:key>/", networks.callback))
+urlpatterns.append(path("oauth/<slug:key>/", connections.callback))
 urlpatterns += [
     path("api/v1/cron/", runner.cron),
     path("share/<str:signature>/", runner.share),
     path("run/<int:w>/<int:pk>/", runner.process),
     path("dispatch/<int:w>/", runner.dispatch),
+]
+
+urlpatterns += [
+    path("connect/", connections.landing),
+    path("connect/<int:w>/<slug:key>/", connections.begin),
+    path("authorize/<slug:nonce>/", connections.authorize),
+    path("confirm/<slug:nonce>/", connections.confirm),
 ]

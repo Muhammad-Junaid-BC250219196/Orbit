@@ -30,7 +30,7 @@ Add the listed variables in the Orbit project's Vercel Production environment. U
 | [TikTok](https://developers.tiktok.com/) | TIKTOK_ID, TIKTOK_SECRET | /oauth/tiktok/ | Content Posting API video.upload, creator completes posting and caption in TikTok |
 | [Pinterest](https://developers.pinterest.com/) | PINTEREST_ID, PINTEREST_SECRET | /oauth/pinterest/ | Image pins to public boards |
 
-Meta and Pinterest currently connect eligible accounts from the first results page up to the workspace cap. Each board counts separately. Disconnect removes the local credential. Revoke platform access in the provider console. A Submitted status is not proof of public visibility. No provider tokens or developer app secrets are included here.
+Open /connect/ and choose the platform. Enter your profile URL. If setup is pending, the saved URL can be reused later. When enabled, the private authorization link lasts 15 minutes and requires the same Orbit owner account on the receiving device. Approve on the platform and confirm the returned identity. Only one selected destination is saved. Meta and Pinterest currently show eligible options from the first results page. LinkedIn and TikTok may return only a display name, so verify it carefully. Optional bio import and notes inform future drafts. No post is created by this flow. Each board counts separately. Disconnect removes the local credential. Revoke platform access in the provider console. A Submitted status is not proof of public visibility. No provider tokens or developer app secrets are included here.
 
 ## Stripe
 

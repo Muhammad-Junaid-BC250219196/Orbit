@@ -1,0 +1,18 @@
+{% if page == "social" %}
+{% if connected %}<section><h2>Connected accounts</h2>
+{% for a in connected %}<div class=linked><b>{{a}}</b> · {% now "U" as nowstamp %}{% if a.expires|date:"U" <= nowstamp %}Authorization expired{% else %}Expires {{a.expires|date:"M j, Y"}}{% endif %}
+{% if a.bio %}<details><summary>Profile bio</summary>{{a.bio}}</details>{% endif %}
+{% if owner %}<form method=post>{% csrf_token %}<input type=hidden name=active_brand value="{{brand.pk}}"><input type=hidden name=id value="{{a.pk}}"><button class=quiet name=action value=disconnect>Disconnect</button></form>{% endif %}</div>{% endfor %}
+<a class=btn href="/{{w}}/content/">Create a post</a> <a href="/{{w}}/research/">Find topics</a></section>{% endif %}
+<h2>Connect your professional accounts</h2>
+{% if owner %}
+<p>Choose a platform, enter your profile URL and approve access. {% if not brand %}Your first connection can create a personal profile for you.{% endif %}</p>
+<div class="channels socialgrid">{% for c in channels %}<section>
+<div class="icon {{c.key}}" aria-hidden=true>{{c.icon}}</div>
+<h3>{{c.name}}</h3>
+{% if c.pending %}<p>URL saved · Not connected</p>{% endif %}
+<a class="btn" href="/connect/{{w}}/{{c.key}}/">Connect {{c.name}}</a>
+{% if not c.ready %}<small>Authorization not enabled yet</small>{% endif %}
+</section>{% endfor %}</div>
+{% else %}<p>Ask your workspace owner to connect an account.</p>{% endif %}
+{% endif %}

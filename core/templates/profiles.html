@@ -10,7 +10,7 @@
 {% if edit and page != 'brands' %}<a href="/{{w}}/brands/">Manage profiles</a>{% endif %}
 </div>
 {% endif %}
-{% if not brand and page == 'overview' or choosing or page == 'brands' and edit or not brand and page == 'social' %}
+{% if not brand and page == 'overview' or choosing or page == 'brands' and edit %}
 {% if edit %}
 {% if setting_up %}
 <section>
@@ -19,6 +19,7 @@
 {% if personal_mode %}<p>Only your name and niche are required. Orbit will use your perspective for captions and your name on reels. Your workspace team can access this profile according to their roles.</p>{% endif %}
 </section>
 {% elif not personal_profile or can_add_business %}
+{% if not brand and owner %}<section class=banner><h2>Already have a social profile?</h2><a class=btn href="/{{w}}/social/">Connect a social account →</a></section>{% endif %}
 <h2>{% if brand %}Add another profile{% else %}Who are you posting as?{% endif %}</h2>
 <div class="profile-options">
 {% if not personal_profile %}<a href="/{{w}}/brands/?new&amp;type=personal">
@@ -32,9 +33,6 @@
 </div>
 {% endif %}
 {% else %}<section>Ask a workspace editor to set up a profile.</section>{% endif %}
-{% elif not brand and page != 'billing' and page != 'settings' and page != 'team' and page != 'providers' and page != 'clients' %}
+{% elif not brand and page != 'social' and page != 'billing' and page != 'settings' and page != 'team' and page != 'providers' and page != 'clients' %}
 <section><a href="/{{w}}/brands/">Choose personal branding or a business profile to get started →</a></section>
-{% endif %}
-{% if brand.personal and page == 'social' %}
-<section><h2>Connect your professional accounts</h2><p>Authorize the accounts you use as {{brand.name}}. LinkedIn supports personal member posts. Facebook publishing requires a Page. Instagram requires a professional account linked to a Page. Adding a profile URL does not authorize posting.</p></section>
 {% endif %}

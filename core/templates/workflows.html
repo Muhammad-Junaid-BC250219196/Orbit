@@ -24,10 +24,6 @@
 <form method=post>{% csrf_token %}<label>Service<select name=provider><option>Groq</option><option>OpenAI</option></select></label>
 <label>API key<input name=secret type=password autocomplete=off required maxlength=512></label><button name=action value=provider>Save encrypted key</button></form>
 {% if provider %}<form method=post>{% csrf_token %}<button name=action value=remove-key>Remove {{provider}} key</button></form>{% endif %}</section>{% endif %}
-{% if page == 'social' and brand %}
-<section><h2>Connect your channels</h2><p>Use a Facebook Page and its linked Instagram professional account. TikTok sends video to your creator inbox for final approval. YouTube may restrict visibility until API review. Pinterest uses public boards.</p></section>
-<div class=channels>{% for key,available,callback,prefix in channels %}<section><h3>{{key|title}}</h3>
-{% if available and owner %}<form method=post>{% csrf_token %}<input type=hidden name=active_brand value="{{brand.pk}}"><input type=hidden name=network value="{{key}}"><button name=action value=network>Connect {{key|title}}</button></form>{% elif not available %}Developer app required <details><summary>Setup</summary>Set {{prefix}}_ID and {{prefix}}_SECRET on the server. Register this redirect URL <code>{{callback}}</code></details>{% endif %}</section>{% endfor %}</div>{% endif %}
 {% if page == 'calendar' and owner %}<section>Scheduled delivery runs daily around 06:00 UTC. Only approved posts whose scheduled time has passed are eligible. TikTok and YouTube submissions require platform verification.
 {% if live and not space.paused %}<form method=post action="/dispatch/{{w}}/">{% csrf_token %}<button>Publish due posts now</button></form>{% endif %}</section>{% endif %}
 {% if page == 'billing' and owner and space.plan == 'Free' %}<section><h2>Upgrade with Stripe</h2>{% for plan in plans %}<form method=post>{% csrf_token %}<input type=hidden name=plan value="{{plan}}"><button name=action value=checkout>Review {{plan}} pricing on Stripe</button></form>{% empty %}Stripe checkout needs a payment account, webhook and subscription prices.{% endfor %}</section>{% endif %}

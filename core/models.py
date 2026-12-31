@@ -125,6 +125,8 @@ class Revision(m.Model):
 
 
 class Account(m.Model):
+    profile_url = m.URLField(max_length=500, blank=True)
+    bio = m.TextField(blank=True)
     platform = m.CharField(max_length=32, default="linkedin")
     refresh = m.BinaryField(blank=True, default=bytes)
     destination = m.CharField(max_length=255, blank=True)
@@ -175,3 +177,13 @@ class ProviderKey(m.Model):
     space = m.OneToOneField(Workspace, C)
     encrypted = m.BinaryField()
     provider = label()
+
+
+class ConnectionRequest(m.Model):
+    owner = F(User, C)
+    space = F(Workspace, C)
+    brand = F(Brand, C, null=True)
+    platform = label()
+    url = m.URLField(max_length=500)
+    nonce = m.CharField(max_length=64, unique=True)
+    created = m.DateTimeField(auto_now=True)

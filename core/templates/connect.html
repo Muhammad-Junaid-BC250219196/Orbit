@@ -1,0 +1,48 @@
+{% include 'head.html' %}
+<meta name="referrer" content="no-referrer">
+<main class="auth linkflow">
+<a href="/{{w}}/social/">← Social accounts</a>
+{% for msg in messages %}<p role=alert>{{msg}}</p>{% endfor %}
+<p class="steps">{% if stage == 'url' %}1 · Profile URL{% elif stage == 'authorize' %}2 · Authorization{% else %}3 · Confirm account{% endif %}</p>
+<h1>Connect {{name}}</h1>
+<p>{{hint}}</p>
+{% if stage == 'url' %}
+<form method=post>{% csrf_token %}<input type=hidden name=profile value="{{brand.pk}}">
+<label for="url">{{name}} profile URL</label>
+<input name=url id=url inputmode=url required maxlength=500 placeholder="{{example}}" value="{{value}}" autofocus>
+{% if error %}<p role=alert>{{error}}</p>{% endif %}
+<p>Orbit will ask for permission on {{name}}. Never enter your social password here.</p>
+<button>Continue →</button>
+{% if pending %}<button class=quiet name=cancel value=1 formnovalidate>Remove saved URL</button>{% endif %}</form>
+{% elif stage == 'authorize' %}
+<p><b>{{pending.url}}</b></p>
+{% if not ready %}
+<h2>URL saved · Not connected</h2>
+<p>Orbit is waiting for {{name}} developer setup. Authorization is unavailable until the app administrator enables this channel. Your URL is saved for when you return.</p>
+<a href="/{{w}}/social/">Back to accounts</a>
+{% elif expired %}
+<p>The link has expired. Confirm your profile URL again to get a fresh link.</p>
+{% else %}
+<form method=post>{% csrf_token %}<button>Authorize with {{name}} →</button></form>
+<p>You’ll sign in on {{name}} and review permissions. You can also open the link on another device signed into the same Orbit account.</p>
+<label>Your private authorization link<input readonly value="{{link}}" id=authurl onclick="this.select()"></label>
+<button class=quiet type=button onclick="const box=document.getElementById('authurl'); box.select(); navigator.clipboard.writeText(box.value).then(()=>this.textContent='Link copied').catch(()=>this.textContent='Select and copy the link')">Copy link</button>
+<button type=button id=share hidden class=quiet>Send to my device</button><script>if(navigator.share){const shareButton=document.getElementById("share");shareButton.hidden=false;shareButton.onclick=async()=>{try{await navigator.share({title:"Authorize my Orbit account",url:document.getElementById("authurl").value})}catch(e){if(e.name!=="AbortError")shareButton.textContent="Use Copy link instead"}}}</script>
+<p>Valid for 15 minutes from creation. Don’t share this link with other people.</p>
+{% endif %}
+<p><a href="/connect/{{w}}/{{pending.platform}}/">Edit URL or restart</a></p>
+{% else %}
+<p>Requested profile · {{pending.url}}</p>
+<p>Connecting to <b>{{brand|default:"a new personal profile"}}</b>. Your workspace team can access this connection according to their roles.</p>
+<form method=post>{% csrf_token %}
+{% for option in options %}<label class=choice><input type=radio name=choice value="{{forloop.counter0}}" required {% if options|length == 1 %}checked{% endif %}> <b>{{option.name}}</b>
+{% if option.handle %} · {{option.handle}}{% else %}<small>Check the name carefully. {{name}} did not provide a public handle to compare with your URL.</small>{% endif %}
+{% if option.bio %}<small>{{option.bio}}</small>{% endif %}</label>{% endfor %}
+{% if options.0.bio %}<label><input type=checkbox name=include_bio> Use this bio for future drafts</label>{% endif %}
+{% if not brand %}<label>Professional niche (optional)<input name=industry maxlength=120 placeholder="Professional development"></label>{% endif %}
+<label>Anything else to add? (optional)<textarea name=notes maxlength=1000 placeholder="Topics, writing style or goals"></textarea></label>
+<p>Connecting won’t publish anything. You’ll approve and schedule each post.</p>
+<button>Confirm and connect</button><button name=cancel value=1 formnovalidate class=quiet>Cancel</button>
+</form>
+{% endif %}
+</main>

@@ -569,3 +569,116 @@ class Flow(TestCase):
             self.assertIn(
                 "first person singular", call.call_args.args[1]["instructions"]
             )
+
+    def test_connect_without_setup(self):
+        from unittest.mock import patch
+
+        from .connections import platforms
+
+        page = self.client.get("/connect/", follow=True)
+        for key, (name, host, example, _, _) in platforms.items():
+            self.assertContains(page, "Connect " + name)
+            with patch("core.networks.ready", return_value=False):
+                r = self.client.post(
+                    f"/connect/{self.s.pk}/{key}/",
+                    {"url": host + "/" + example},
+                    follow=True,
+                )
+                self.assertContains(r, "URL saved · Not connected")
+        self.assertEqual(d.ConnectionRequest.objects.count(), 7)
+        self.assertFalse(d.Account.objects.exists())
+        self.assertFalse(d.Brand.objects.exists())
+
+    def test_connection_restrictions(self):
+        path = f"/connect/{self.s.pk}/instagram/"
+        for url in [
+            "https://instagram.com.evil.example/abc",
+            "https://instagram.com/p/123/",
+            "https://instagram.com@invalid.example/test",
+            "https://www.instagram.com/reels/",
+        ]:
+            self.assertContains(
+                self.client.post(path, {"url": url}), "Enter the Instagram profile URL"
+            )
+        self.assertFalse(d.ConnectionRequest.objects.exists())
+        link = self.client.post(
+            path, {"url": "https://www.instagram.com/person/?utm_source=share"}
+        ).url
+        self.assertEqual(
+            d.ConnectionRequest.objects.get().url, "https://instagram.com/person"
+        )
+        outsider = d.User.objects.create_user("other")
+        self.client.force_login(outsider)
+        self.assertEqual(self.client.get(link).status_code, 404)
+        self.client.force_login(self.u)
+        self.m.role = "Editor"
+        self.m.save()
+        self.assertEqual(self.client.get(link).status_code, 404)
+        self.assertEqual(
+            self.client.post(path, {"url": "instagram.com/person"}).status_code, 404
+        )
+
+    def test_connect_profile_confirmation(self):
+        from unittest.mock import patch
+        from urllib.parse import parse_qs, urlsplit
+
+        from cryptography.fernet import Fernet
+
+        with (
+            patch.dict(
+                "os.environ",
+                TOKEN_KEY=Fernet.generate_key().decode(),
+                META_ID="fixture",
+                META_SECRET="fixture",
+                PUBLIC_URL="https://testserver",
+            ),
+            patch("core.networks.exchange") as exchange,
+            patch("core.networks.read") as read,
+        ):
+            link = self.client.post(
+                f"/connect/{self.s.pk}/instagram/", {"url": "instagram.com/creator"}
+            ).url
+            self.assertContains(self.client.get(link), "Copy link")
+            r = self.client.post(link)
+            self.assertEqual(urlsplit(r.url).hostname, "www.facebook.com")
+            state = parse_qs(urlsplit(r.url).query)["state"][0]
+            exchange.return_value = {"access_token": "private-fixture"}
+            read.return_value = {
+                "data": [
+                    {
+                        "id": str(i),
+                        "name": "Test",
+                        "access_token": "secret-page",
+                        "instagram_business_account": {
+                            "id": str(i),
+                            "username": n,
+                            "biography": "My public bio",
+                        },
+                    }
+                    for i, n in enumerate(["other", "creator"])
+                ]
+            }
+            callback = "/oauth/instagram/?state=" + state + "&code=fixture"
+            confirm = self.client.get(callback).url
+            self.assertEqual(self.client.get(callback).status_code, 400)
+            page = self.client.get(confirm)
+            self.assertContains(page, "My public bio")
+            self.assertNotContains(page, "secret-page")
+            self.assertNotContains(page, "other")
+            self.assertFalse(d.Account.objects.exists())
+            self.client.post(
+                confirm,
+                dict(
+                    choice=0,
+                    notes="Write concisely",
+                    include_bio="on",
+                    industry="Software",
+                ),
+            )
+            a = d.Account.objects.get()
+            self.assertEqual(a.subject, "1")
+            self.assertNotEqual(bytes(a.token), b"secret-page")
+            self.assertTrue(a.brand.personal)
+            self.assertIn("My public bio", a.brand.knowledge)
+            self.assertEqual(self.client.get(link).status_code, 404)
+            self.assertFalse(d.Post.objects.exists())

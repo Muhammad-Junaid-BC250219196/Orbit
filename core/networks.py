@@ -8,22 +8,22 @@ import time
 from urllib.parse import urlencode
 
 import requests
-from django.contrib import messages
-from django.contrib.auth.decorators import login_required
-from django.db import transaction
-from django.http import HttpResponseBadRequest
-from django.shortcuts import get_object_or_404, redirect
+from django.shortcuts import redirect
 from django.utils import timezone
 
-from .billing import limits
 from .linkedin import cipher
-from .models import Account, Brand, Workspace
 
 GRAPH = "https://graph.facebook.com/v23.0"
 TIK = "https://open.tiktokapis.com/v2"
 PIN = "https://api.pinterest.com/v5"
 YT = "https://www.googleapis.com/youtube/v3"
 configs = {
+    "linkedin": (
+        "LI",
+        "https://www.linkedin.com/oauth/v2/authorization",
+        "https://www.linkedin.com/oauth/v2/accessToken",
+        "openid profile w_member_social",
+    ),
     "facebook": (
         "META",
         "https://www.facebook.com/v23.0/dialog/oauth",
@@ -69,17 +69,20 @@ def callback_url(key):
 
 def ready(key):
     prefix = configs[key][0]
+    if key == "linkedin" and not os.getenv("LI_VERSION"):
+        return False
     return all(
         os.getenv(k)
         for k in [prefix + "_ID", prefix + "_SECRET", "PUBLIC_URL", "TOKEN_KEY"]
     )
 
 
-def start(request, brand, key):
+def start(request, pending):
+    key = pending.platform
     prefix, url, _, scope = configs[key]
     state = secrets.token_urlsafe(32)
     verifier = secrets.token_urlsafe(48)
-    request.session["social_state"] = [key, state, verifier, brand.pk, time.time()]
+    request.session["social_state"] = [key, state, verifier, pending.nonce, time.time()]
     params = dict(
         response_type="code", scope=scope, redirect_uri=callback_url(key), state=state
     )
@@ -126,8 +129,10 @@ def read(url, token, **params):
 
 def identities(key, token):
     if key in ("facebook", "instagram"):
-        fields = "id,name,access_token" + (
-            ",instagram_business_account{id,username}" if key == "instagram" else ""
+        fields = "id,name,username,about,access_token" + (
+            ",instagram_business_account{id,username,biography}"
+            if key == "instagram"
+            else ""
         )
         for page in read(GRAPH + "/me/accounts", token, fields=fields)["data"]:
             profile = (
@@ -139,92 +144,44 @@ def identities(key, token):
                     profile.get("username") or page["name"],
                     page["access_token"],
                     "",
+                    profile.get("username") or profile["id"],
+                    profile.get("biography") or profile.get("about", ""),
                 )
+    elif key == "linkedin":
+        p = read("https://api.linkedin.com/v2/userinfo", token)
+        yield p["sub"], p["name"], token, "", "", ""
     elif key == "x":
-        p = read("https://api.x.com/2/users/me", token)["data"]
-        yield p["id"], p["username"], token, ""
+        p = read(
+            "https://api.x.com/2/users/me", token, **{"user.fields": "description"}
+        )["data"]
+        yield p["id"], p["username"], token, "", p["username"], p.get("description", "")
     elif key == "youtube":
         p = read(YT + "/channels", token, part="snippet", mine="true")["items"][0]
-        yield p["id"], p["snippet"]["title"], token, ""
+        yield (
+            p["id"],
+            p["snippet"]["title"],
+            token,
+            "",
+            p["snippet"].get("customUrl", ""),
+            p["snippet"].get("description", ""),
+        )
     elif key == "tiktok":
         p = read(TIK + "/user/info/", token, fields="open_id,display_name")["data"][
             "user"
         ]
-        yield p["open_id"], p["display_name"], token, ""
+        yield p["open_id"], p["display_name"], token, "", "", ""
     elif key == "pinterest":
+        user = read(PIN + "/user_account", token)
         for p in read(PIN + "/boards", token)["items"]:
             if p.get("privacy") == "PUBLIC":
-                yield p["id"], p["name"], token, p["id"]
-
-
-@login_required
-def callback(request, key):
-    saved = request.session.pop("social_state", None)
-    if (
-        not saved
-        or saved[0] != key
-        or not secrets.compare_digest(
-            saved[1].encode(), request.GET.get("state", "").encode()
-        )
-        or time.time() - saved[4] > 600
-        or not request.GET.get("code")
-    ):
-        return HttpResponseBadRequest("Invalid or expired authorization.")
-    b = get_object_or_404(
-        Brand,
-        pk=saved[3],
-        space__member__user=request.user,
-        space__member__role="Owner",
-    )
-    try:
-        params = dict(
-            code=request.GET["code"],
-            grant_type="authorization_code",
-            redirect_uri=callback_url(key),
-        )
-        if key == "x":
-            params["code_verifier"] = saved[2]
-        d = exchange(key, **params)
-        if d.get("scope") and not set(
-            configs[key][3].replace(",", " ").split()
-        ).issubset(d["scope"].replace(",", " ").split()):
-            raise ValueError()
-        options = list(identities(key, d["access_token"]))
-        if not options:
-            raise ValueError()
-        with transaction.atomic():
-            space = Workspace.objects.select_for_update().get(pk=b.space_id)
-            if not space.member_set.filter(user=request.user, role="Owner").exists():
-                raise ValueError()
-            available = (
-                limits[space.plan][2]
-                - Account.objects.filter(brand__space=space).count()
-            )
-            for subject, name, token, target in options:
-                account = b.account_set.filter(platform=key, subject=subject).first()
-                if not account:
-                    if available <= 0:
-                        messages.warning(
-                            request,
-                            "Account limit reached. Some accounts were skipped.",
-                        )
-                        break
-                    account = Account(brand=b, platform=key, subject=subject)
-                    available -= 1
-                account.token = cipher().encrypt(token.encode())
-                if d.get("refresh_token"):
-                    account.refresh = cipher().encrypt(d["refresh_token"].encode())
-                account.display = (key.title() + " · " + name)[:120]
-                account.destination = target
-                account.expires = timezone.now() + timezone.timedelta(
-                    seconds=int(d.get("expires_in", 3600))
+                yield (
+                    p["id"],
+                    p["name"],
+                    token,
+                    p["id"],
+                    user["username"],
+                    user.get("about", ""),
                 )
-                account.save()
-    except (requests.RequestException, ValueError, KeyError, IndexError, TypeError):
-        messages.error(
-            request, "Could not connect. Check app permissions and eligible accounts."
-        )
-    return redirect(f"/{b.space_id}/social/")
 
 
 def renew(a):

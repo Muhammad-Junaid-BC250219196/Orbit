@@ -10,6 +10,7 @@
 {% if page == 'team' %}{% for m in space.member_set.all %}<section>{{m.user}} · {{m.role}}</section>{% endfor %}{% endif %}
 
 {% include 'profiles.html' %}
+{% include 'accounts.html' %}
 {% if brand or page == 'billing' or page == 'providers' or page == 'clients' or page == 'settings' or page == 'team' %}
 {% include 'workflows.html' %}
 {% if page == 'providers' or studio %}<section><b>{{provider|default:"AI generation"}}</b> · {% if configured %}Key configured{% else %}<a href="/{{w}}/providers/">Configure a compatible AI provider</a>{% endif %}
@@ -19,9 +20,6 @@
 
 {% if page == 'content' %}<h2>Post editor</h2>{% for p in posts %}<section>{{p.status}} · {{p.campaign|default:'Organic'}}{{p.text|linebreaks}}{% include 'preview.html' %}{% if edit %}{% if p.status == "Draft" or p.status == "Review" or p.status == "Scheduled" or p.status == "Approved" %}<a href="?id={{p.pk}}">Edit and reset approval</a>{% endif %}<form method=post>{% csrf_token %}<input type=hidden name=id value="{{p.pk}}"><button name=action value=copy>Copy for another channel</button></form>{% if p.status == 'Draft' %}<form method=post>{% csrf_token %}<input type=hidden name=active_brand value="{{brand.pk}}"><input type=hidden name=id value="{{p.pk}}"><button name=action value=submit>Submit for review</button></form>{% endif %}{% endif %}</section>{% endfor %}{% endif %}
 
-
-{% if page == 'social' and brand %}<section><h2>LinkedIn members</h2>{% if linked and owner %}<form method=post>{% csrf_token %}<input type=hidden name=active_brand value="{{brand.pk}}"><button name=action value=connect>Connect LinkedIn</button></form>{% elif not linked %}Enable Sign In with LinkedIn using OpenID Connect and Share on LinkedIn in the developer portal. Configure server credentials and register /oauth/linkedin/ as the callback path.{% endif %}</section>
-{% for a in brand.account_set.all %}<section>{{a}} · Expires {{a.expires}}{% if owner %}<form method=post>{% csrf_token %}<input type=hidden name=active_brand value="{{brand.pk}}"><input type=hidden name=id value="{{a.pk}}"><button name=action value=disconnect>Disconnect locally</button></form>{% endif %}</section>{% endfor %}{% endif %}
 
 {% if page == 'review' or page == 'calendar' %}
 {% if not live or space.paused %}<section>Delivery paused. Scheduled posts stay in the queue.</section>{% endif %}

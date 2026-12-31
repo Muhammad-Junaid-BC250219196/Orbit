@@ -19,3 +19,5 @@ Current deployment supersedes previous phase notes. See INTEGRATIONS.md for oper
 No production social account, payment or paid generation was exercised. Live QA created isolated test workspaces, sample drafts and media. No production customer records were used.
 
 Personal branding update — 25 local tests passed including onboarding, persistent profile selection, isolated business accounts and drafts, and first-person writing instructions. Existing business records keep their original IDs.
+
+Social onboarding — platform cards, saved profile URLs, owner-bound links, account preview and optional context. OAuth confirmation tested with fixtures. Real authorizations still require developer app credentials.

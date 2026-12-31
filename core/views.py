@@ -137,14 +137,14 @@ def panel(request, w, page):
         form = profile_form(
             data or None, instance=None if choosing else brand, initial=initial
         )
-    from . import networks
     from .billing import checkout
     from .linkedin import cipher
 
-    channels = [
-        (k, networks.ready(k), networks.callback_url(k), v[0])
-        for k, v in networks.configs.items()
-    ]
+    if page == "social":
+        from .connections import cards
+
+        channels = cards(request.user, space, brand)
+        connected = brand.account_set.all() if brand else []
     provider = (
         db.ProviderKey.objects.filter(space=space)
         .values_list("provider", flat=True)
@@ -205,11 +205,6 @@ def panel(request, w, page):
             form.fields["campaign"].queryset = brand.campaign_set.all()
         else:
             rows = collection
-
-    linked = all(
-        os.getenv(k)
-        for k in ["LI_ID", "LI_SECRET", "LI_CALLBACK", "TOKEN_KEY", "LI_VERSION"]
-    )
 
     live = os.getenv("LIVE_PUBLISH") == "yes"
     if brand and page == "review":
@@ -300,14 +295,6 @@ def panel(request, w, page):
                 return redirect(checkout(space, data["plan"]))
             except stripe.StripeError:
                 messages.error(request, "Stripe could not start checkout.")
-        elif (
-            action == "network"
-            and owner
-            and brand
-            and data.get("network") in networks.configs
-            and networks.ready(data["network"])
-        ):
-            return networks.start(request, brand, data["network"])
         elif action == "discover" and edit and brand:
             import subprocess
             from xml.etree.ElementTree import ParseError
@@ -506,10 +493,6 @@ def panel(request, w, page):
         elif action == "submit" and brand and edit:
             brand.post_set.filter(pk=data["id"], status="Draft").update(status="Review")
 
-        elif action == "connect" and owner and brand and linked:
-            from .linkedin import start
-
-            return start(request, brand)
         elif action == "disconnect" and owner and brand:
             brand.account_set.filter(pk=data["id"]).delete()
 
