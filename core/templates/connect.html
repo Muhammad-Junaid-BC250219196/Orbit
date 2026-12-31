@@ -1,6 +1,7 @@
 {% include 'head.html' %}
 <meta name="referrer" content="same-origin">
 <main class="auth linkflow">
+{% include "logo.html" %}
 <a href="/{{w}}/social/">← Social accounts</a>
 {% for msg in messages %}<p role=alert>{{msg}}</p>{% endfor %}
 <p class="steps">{% if stage == 'url' %}1 · Profile URL{% elif stage == 'authorize' and not ready %}2 · Saved profile{% elif stage == 'authorize' %}2 · Authorization{% else %}3 · Confirm account{% endif %}</p>

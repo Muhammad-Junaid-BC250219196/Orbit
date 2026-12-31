@@ -1,5 +1,5 @@
 {% include "head.html" %}
-<aside><strong>◉ &nbsp;{{product}}</strong>
+<aside>{% if product == "Orbit" or product == "Orbit Solutions" %}{% include "logo.html" %}{% else %}<strong>{{product}}</strong>{% endif %}
 <select aria-label="Workspace" onchange="location.href='/'+this.value+'/overview/'">{% for m in spaces %}<option value="{{m.space_id}}" {% if m.space_id == w %}selected{% endif %}>{{m.space}}</option>{% endfor %}</select>
 <nav>{% for key,label in nav %}<a class="{% if key == page %}active{% endif %}" href="/{{w}}/{{key}}/">{{label}}</a>{% endfor %}</nav>
 <form method=post action="/logout/">{% csrf_token %}<input type=hidden name=active_brand value="{{brand.pk}}">{{request.user}} · {{role}} <button>Sign out</button></form></aside>

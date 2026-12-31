@@ -1,5 +1,6 @@
 {% include 'head.html' %}
 <main class="setup">
+{% include "logo.html" %}
 <a href="/{{w}}/social/">← Social accounts</a>
 <header><div class="icon {{key}}" aria-hidden="true">{{icon}}</div><h1>{{name}} setup</h1></header>
 {% if checked %}<section role=status>{% if ready %}App settings detected. Sign in to verify permission.{% else %}Checked again. Orbit is still missing {{missing|join:", "}}. If you just saved the settings, redeploy and check again.{% endif %}</section>{% endif %}
