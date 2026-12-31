@@ -23,7 +23,7 @@ class Flow(TestCase):
             403,
         )
         self.client.logout()
-        self.assertEqual(self.client.get("/").status_code, 302)
+        self.assertEqual(self.client.get("/dashboard/").status_code, 302)
 
     def test_brand(self):
         self.client.post(
@@ -886,3 +886,24 @@ class Flow(TestCase):
             self.assertEqual(
                 self.client.post(confirm, dict(choice=0, start="on")).status_code, 404
             )
+
+
+class PortalTests(TestCase):
+    def test_public_pages(self):
+        from .portal import pages
+
+        for url in ["/", *[f"/{key}/" for key in pages]]:
+            self.assertContains(self.client.get(url), "/login/")
+        self.assertRedirects(self.client.get("/dashboard/"), "/login/?next=/dashboard/")
+
+    def test_login_lands_in_own_workspace(self):
+        user = d.User.objects.create_user("visitor", password="demo-test-pass")
+        space = d.Workspace.objects.create(name="Private")
+        d.Member.objects.create(user=user, space=space, role="Owner")
+        response = self.client.post(
+            "/login/",
+            {"username": "visitor", "password": "demo-test-pass"},
+            follow=True,
+        )
+        self.assertEqual(response.redirect_chain[-1][0], f"/{space.pk}/overview/")
+        self.assertContains(self.client.get("/"), "Open dashboard")

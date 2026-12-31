@@ -3,7 +3,7 @@ from django.contrib.auth.views import LoginView, LogoutView
 from django.urls import path
 from django_ratelimit.decorators import ratelimit
 
-from core import connections, runner, setup
+from core import connections, portal, runner, setup
 from core import views as v
 from core.billing import webhook
 
@@ -17,7 +17,9 @@ urlpatterns = [
     ),
     path("logout/", LogoutView.as_view()),
     path("register/", v.register),
-    path("", v.home),
+    path("", portal.public),
+    path("dashboard/", v.home),
+    *[path(f"{key}/", portal.public, {"page": key}) for key in portal.pages],
     path("profiles/", v.profiles),
     path("<int:w>/<slug:page>/", v.panel),
 ]
