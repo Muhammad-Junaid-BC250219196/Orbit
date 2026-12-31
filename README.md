@@ -1,4 +1,5 @@
 # Orbit
+The Orbit a configurable AI social media management application, in the Cloud workspace.
 
 Local development build of a multi-workspace social publishing application. Read PROJECT_STATUS.md before connecting services. No provider is needed for manual drafting or review.
 
