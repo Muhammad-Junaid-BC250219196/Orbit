@@ -39,3 +39,9 @@ Use [Stripe Dashboard](https://dashboard.stripe.com/) in test mode first. Config
 ## Deployment
 
 PUBLIC_URL, LI_CALLBACK, TOKEN_KEY, CRON_SECRET and LIVE_PUBLISH are configured on production. Keep TOKEN_KEY stable and backed up. Rotation requires migrating existing credentials. Each workspace starts paused. The production deployment was made via CLI from the Orbit checkout. The Vercel Git link still targets orbit-solutions. Grant Vercel GitHub app access to Orbit and switch the link before relying on automated deployments. Avoid deploying the older repository over this version.
+
+## Guided setup
+
+Open Social accounts → Complete setup on any channel. Choose the administrator instructions only if you manage Orbit's deployment. Copy the callback address, complete the provider checklist and check configuration after redeploying. The check detects missing variables. Only actual OAuth consent confirms a working connection.
+
+Try it now prepares a draft for review without platform authorization. Confirming a new account offers first-draft preparation by default. The public search topic goes to Google News. Optional daily preparation replaces the active profile's previous daily topic and format. Change it in AI research. Reauthorization does not trigger duplicate drafts. No setup action grants permission to automatically publish unreviewed posts.

@@ -23,7 +23,7 @@
 
 {% if page == 'review' or page == 'calendar' %}
 {% if not live or space.paused %}<section>Delivery paused. Scheduled posts stay in the queue.</section>{% endif %}
-{% for p in posts %}<section><b>{{p.status}}</b> · {{p.account|default:'Awaiting destination' }} {{p.due|default:''}} {{p.external}}{{p.text|linebreaks}}{% include 'preview.html' %}
+{% for p in posts %}<section><b>{{p.status}}</b> · {% if p.account %}{{p.account}}{% elif p.channel %}Prepared for {{p.channel|title}}{% else %}Awaiting destination{% endif %} {{p.due|default:''}} {{p.external}}{% if p.source %}<p><a href="{{p.source.url}}" target="_blank" rel="noreferrer">Check source · {{p.source.publisher}}</a></p>{% endif %}{{p.text|linebreaks}}{% include 'preview.html' %}
 {% if p.status == "Approved" and owner and p.approved_version == p.version and p.approved_by_id %}
 {% include "manual.html" %}
 {% endif %}

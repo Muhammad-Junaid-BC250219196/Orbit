@@ -102,6 +102,8 @@ class Campaign(m.Model):
 
 
 class Post(m.Model):
+    source = F("Opportunity", m.SET_NULL, null=True, blank=True)
+    channel = m.CharField(max_length=20, blank=True, default="")
     media = F(Job, m.PROTECT, null=True, blank=True)
     approved_by = F(User, m.SET_NULL, null=True, blank=True)
     approved_version = m.PositiveIntegerField(null=True, blank=True)
@@ -166,6 +168,7 @@ class Opportunity(m.Model):
 
 
 class Preferences(m.Model):
+    channel = m.CharField(max_length=20, blank=True, default="")
     prepare = m.BooleanField(default=False)
     brand = m.OneToOneField(Brand, C)
     query = label()

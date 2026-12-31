@@ -6,6 +6,7 @@
 <p class="steps">{% if stage == 'url' %}1 · Profile URL{% elif stage == 'authorize' and not ready %}2 · Saved profile{% elif stage == 'authorize' %}2 · Authorization{% else %}3 · Confirm account{% endif %}</p>
 <h1>Connect {{name}}</h1>
 <p>{{hint}}</p>
+{% if stage != 'confirm' %}<a class="setupguide" href="/setup/{{w}}/{{key}}/">Complete setup · Step-by-step guide →</a>{% endif %}
 {% if stage == 'url' %}
 <form method=post>{% csrf_token %}<input type=hidden name=profile value="{{brand.pk}}">
 {% if name == "Facebook" %}
@@ -58,6 +59,12 @@
 {% if options.0.bio %}<label><input type=checkbox name=include_bio> Use this bio for future drafts</label>{% endif %}
 {% if not brand %}<label>Professional niche (optional)<input name=industry maxlength=120 placeholder="Professional development"></label>{% endif %}
 <label>Anything else to add? (optional)<textarea name=notes maxlength=1000 placeholder="Topics, writing style or goals"></textarea></label>
+<fieldset><legend>After connecting a new account</legend>
+<label><input type=checkbox name=start checked> Prepare my first draft for approval</label>
+<p>Orbit will search Google News for this public topic. No paid AI credits are used.</p>
+<label>Search topic<input name=topic maxlength=120 value="{{brand.industry}}" placeholder="Use my professional niche"></label>
+<label><input type=checkbox name=daily> Also prepare a daily draft for this profile</label>
+<small>This replaces the profile’s daily topic and format. Manage it in AI research.</small></fieldset>
 <p>Connecting won’t publish anything. You’ll approve and schedule each post.</p>
 <button>Confirm and connect</button><button name=cancel value=1 formnovalidate class=quiet>Cancel</button>
 </form>

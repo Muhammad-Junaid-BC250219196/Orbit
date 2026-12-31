@@ -75,7 +75,7 @@ def cron(request):
         try:
             count = search(pref.brand, pref.query)
             if count and pref.prepare:
-                prepare_review(pref.brand, pref.query)
+                prepare_review(pref.brand, pref.query, pref.channel)
             pref.last = today
             pref.save(update_fields=["last"])
         except (

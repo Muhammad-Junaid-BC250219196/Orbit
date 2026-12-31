@@ -25,3 +25,5 @@ Social onboarding — platform cards, saved profile URLs, owner-bound links, acc
 Connect form CSRF fix — reproduced a null Origin in Chromium. Same-origin policy keeps external referrers private while supporting same-site form verification. All 29 tests passed, including rejection of missing tokens and invalid origins on seven platforms.
 
 Facebook numeric profile links and manual handoff — 31 tests passed. Personal links are bookmarks only. Owners can copy approved captions, download attachments and open saved profiles from the calendar. No manual action counts as verified publication.
+
+Guided setup — seven user and administrator guides, configuration recheck, manual trial draft, first-connection draft and optional daily format. 34 local tests passed including mocked OAuth to review. Live sign-in remains dependent on provider configuration.

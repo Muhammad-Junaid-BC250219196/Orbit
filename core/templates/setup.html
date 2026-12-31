@@ -1,0 +1,58 @@
+{% include 'head.html' %}
+<main class="setup">
+<a href="/{{w}}/social/">← Social accounts</a>
+<header><div class="icon {{key}}" aria-hidden="true">{{icon}}</div><h1>{{name}} setup</h1></header>
+{% if checked %}<section role=status>{% if ready %}App settings detected. Sign in to verify permission.{% else %}Checked again. Orbit is still missing {{missing|join:", "}}. If you just saved the settings, redeploy and check again.{% endif %}</section>{% endif %}
+<section class=setupintro>
+<strong>{{eligibility}}</strong>
+<p>{{find}}</p>
+{% if connected %}<b>Account on file</b> · Check its expiry in Social accounts.
+{% elif saved.manual %}Personal timeline saved. You finish each post in Facebook.
+{% elif ready %}App configured · Your permission is still needed.
+{% else %}Automatic connection is waiting for Orbit’s administrator. You can prepare and share posts manually today. <p><a class="setupguide" href="#admin" onclick="document.getElementById('admin').open=true">I run Orbit · Show the {{provider}} setup steps ↓</a></p>{% endif %}
+</section>
+<section>
+<h2>Your steps</h2>
+<ol>
+<li><b>Copy your profile link</b><p>Example · {{host}}/{{example}}</p>{% if saved %}<p>Saved · {{saved.url}}</p>{% endif %}</li>
+<li><b>{% if ready %}Authorize your account{% else %}Save your profile for manual sharing{% endif %}</b>
+<p>{% if ready %}Select Continue and then Authorize with {{name}}. {{approve}}{% else %}Paste the link and choose Continue. You don’t need a developer account. After Orbit enables sign-in, follow these steps. {{approve}}{% endif %}</p>
+<a class=btn href="/connect/{{w}}/{{key}}/">{% if ready %}Connect {{name}}{% elif saved %}Review saved URL{% else %}Save profile URL{% endif %} →</a></li>
+<li><b>Review your first draft</b><p>After you confirm a new account, Orbit searches Google News for your topic and prepares {{output}}. Open Approval center to edit or approve. Only you choose when and where to publish.</p></li>
+</ol>
+</section>
+<section>
+<h2>Try it now</h2>
+{% if brand %}<p>Prepare {{output}} for {{brand.name}} without waiting for authorization. No social sign-in or paid AI key is needed.</p>
+<form method="post" action="/setup/{{w}}/{{key}}/draft/">{% csrf_token %}<input type=hidden name=profile value="{{brand.pk}}">
+<label>Public search topic<input required maxlength=120 name=topic value="{{brand.industry}}"></label>
+<button>Prepare a draft for review</button></form>
+{% else %}<p>Choose a name and niche so Orbit can prepare your first draft.</p><a class=btn href="/{{w}}/brands/?new&amp;type=personal">Set up personal profile</a>{% endif %}
+</section>
+<details class=adminsteps id=admin {% if checked and not ready %}open{% endif %}>
+<summary>Manage Orbit? Complete developer setup</summary>
+<p>Only the person running the Orbit website does this once. A developer account lets Orbit request permission from users. Keep this guide open while you work in the other tab.</p>
+<ol>
+<li><b>Open {{provider}} and find your app</b><p>{{create}}</p>
+<a class=btn onclick="document.getElementById('stepalert').hidden=false" href="{{console}}" target="_blank" rel="noopener noreferrer">Open {{provider}} developer portal ↗</a>
+<p hidden id=stepalert role=status>Next step in {{provider}} · {{create}}</p><p>If the portal is blank, sign in with the app owner account first. Check that you have permission to manage apps.</p></li>
+<li><b>Register the return address</b><p>{{configure}}</p>
+{% for address in callbacks %}<label>Redirect URL<input readonly onclick="this.select()" value="{{address}}"></label><button type=button class=quiet onclick="copyAddress(this)">Copy URL</button>{% endfor %}
+<p>Requested permissions</p><code>{{scopes}}</code></li>
+<li><b>Find the keys</b><p>{{credentials}}</p><p>Never send secret values to another user or paste them into chat.</p></li>
+<li><b>Save them in Vercel</b><p>Open your Orbit project → Settings → Environment Variables. Add the following names for Production, one at a time. Mark secrets as sensitive.</p>
+{% for variable in variables %}<p><code>{{variable}}</code> · {% if variable in missing %}Missing{% else %}Set{% endif %}</p>{% endfor %}
+<a class=btn href="https://vercel.com/dashboard" rel="noopener noreferrer" target="_blank">Open Vercel ↗</a>
+<p>Redeploy the latest Orbit code with the saved settings. Return to this tab and check again. This check verifies configuration only. Platform consent and review are separate.</p></li>
+</ol>
+<a class=btn href="?check=1">Check setup again</a>
+</details>
+</main>
+<script>
+async function copyAddress(button){
+ const input=button.previousElementSibling.querySelector('input');
+ input.select();
+ try{await navigator.clipboard.writeText(input.value);button.textContent='Copied'}catch{button.textContent='Select and copy the URL'}
+}
+document.querySelectorAll('form').forEach(form=>form.addEventListener('submit',()=>{const b=form.querySelector('button');b.disabled=true;b.textContent='Searching for your topic…'}))
+</script>

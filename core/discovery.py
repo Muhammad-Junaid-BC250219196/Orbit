@@ -94,8 +94,8 @@ def draft(item):
     ]
 
 
-def prepare_review(brand, query):
-    """Prepare a sourced reel and caption without allowing outbound delivery."""
+def prepare_review(brand, query, channel=""):
+    """Prepare a sourced post in the requested format. Never schedule delivery."""
     from django.db import transaction
 
     from .media import save
@@ -105,9 +105,12 @@ def prepare_review(brand, query):
     with transaction.atomic():
         Workspace.objects.select_for_update().get(pk=brand.space_id)
         now = timezone.now()
-        if (
+        text_only = channel in ("linkedin", "x")
+        image = channel in ("facebook", "pinterest")
+        if not text_only and (
             brand.job_set.filter(
-                mime="video/mp4", created__gte=now - timezone.timedelta(days=1)
+                mime__in=["video/mp4", "image/jpeg"],
+                created__gte=now - timezone.timedelta(days=1),
             ).count()
             >= 10
         ):
@@ -127,12 +130,24 @@ def prepare_review(brand, query):
         script = f"{item.title[:190]}\n{item.publisher[:75]} • {item.published.date()}\nWhat does this mean for {brand.audience[:105]}?"
         if brand.personal:
             script = f"{item.title[:190]}\n{item.publisher[:75]} • {item.published.date()}\nHow do you see this shaping {brand.industry}?"
-        j = Job(brand=brand, kind="videos", prompt=script)
-        save(j, render(brand.name, script, True), "mp4")
-        j.save()
+        caption = draft(item)
+        if channel == "x":
+            caption = f"{item.title[:112]} — {item.publisher[:44]} · {item.published.date()}\nWhat’s your take?"
+        elif channel in ("instagram", "pinterest", "youtube", "tiktok"):
+            caption = caption.split(item.url)[0].strip() + f" · {item.published.date()}"
+            caption = caption[: 800 if channel == "pinterest" else 2200]
+        j = None
+        if not text_only:
+            if image:
+                script = item.title[:175]
+            j = Job(brand=brand, kind="images" if image else "videos", prompt=script)
+            save(j, render(brand.name, script, not image), "jpg" if image else "mp4")
+            j.save()
         item.selection = now
         item.save(update_fields=["selection"])
-        post = brand.post_set.create(text=draft(item), media=j, status="Review")
+        post = brand.post_set.create(
+            text=caption, media=j, status="Review", source=item, channel=channel
+        )
         post.revision_set.create(text=post.text)
-        brand.space.audit_set.create(action=f"New reel #{post.pk} awaiting review")
+        brand.space.audit_set.create(action=f"New post #{post.pk} awaiting review")
         return post

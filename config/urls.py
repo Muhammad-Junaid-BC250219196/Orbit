@@ -3,7 +3,7 @@ from django.contrib.auth.views import LoginView, LogoutView
 from django.urls import path
 from django_ratelimit.decorators import ratelimit
 
-from core import connections, runner
+from core import connections, runner, setup
 from core import views as v
 from core.billing import webhook
 
@@ -39,4 +39,8 @@ urlpatterns += [
     path("connect/<int:w>/<slug:key>/", connections.begin),
     path("authorize/<slug:nonce>/", connections.authorize),
     path("confirm/<slug:nonce>/", connections.confirm),
+]
+urlpatterns += [
+    path("setup/<int:w>/<slug:key>/", setup.guide),
+    path("setup/<int:w>/<slug:key>/draft/", setup.try_draft),
 ]

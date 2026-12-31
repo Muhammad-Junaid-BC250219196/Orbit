@@ -778,3 +778,111 @@ class Flow(TestCase):
         self.assertContains(calendar, "https://facebook.com/profile.php?id=12345")
         p.refresh_from_db()
         self.assertEqual(p.status, "Approved")
+
+    def test_setup_guides(self):
+        from unittest.mock import patch
+
+        from .setup import guides
+
+        with patch.dict(
+            "os.environ",
+            PUBLIC_URL="https://example.org",
+            META_SECRET="never-show-this",
+        ):
+            for key, guide in guides.items():
+                page = self.client.get(f"/setup/{self.s.pk}/{key}/?check=1")
+                self.assertContains(page, guide[0])
+                self.assertContains(page, f"https://example.org/oauth/{key}/")
+                self.assertNotContains(page, "never-show-this")
+        self.m.role = "Viewer"
+        self.m.save()
+        self.assertEqual(
+            self.client.get(f"/setup/{self.s.pk}/linkedin/").status_code, 404
+        )
+
+    def test_setup_draft(self):
+        from unittest.mock import patch
+
+        from django.utils import timezone
+
+        self.test_brand()
+        b = d.Brand.objects.get()
+        with patch("core.discovery.search", return_value=1):
+            for key, mime in [
+                ("facebook", "image/jpeg"),
+                ("linkedin", None),
+                ("x", None),
+            ]:
+                d.Opportunity.objects.create(
+                    brand=b,
+                    title="News " + key,
+                    query="Design",
+                    url="https://example.com",
+                    published=timezone.now(),
+                    score=50,
+                )
+                response = self.client.post(
+                    f"/setup/{self.s.pk}/{key}/draft/",
+                    dict(profile=b.pk, topic="Design"),
+                )
+                self.assertEqual(response.url, self.url("review"))
+                p = d.Post.objects.get(channel=key)
+                self.assertEqual(p.status, "Review")
+                self.assertIsNone(p.account)
+                self.assertIsNone(p.approved_by)
+                self.assertEqual(p.media.mime if p.media else None, mime)
+
+    def test_connect_auto_start(self):
+        from unittest.mock import patch
+        from urllib.parse import parse_qs, urlsplit
+
+        from cryptography.fernet import Fernet
+        from django.utils import timezone
+
+        self.test_brand()
+        b = d.Brand.objects.get()
+        d.Opportunity.objects.create(
+            brand=b,
+            title="News",
+            query="Design",
+            url="https://example.org",
+            published=timezone.now(),
+            score=45,
+        )
+        with (
+            patch.dict(
+                "os.environ",
+                TOKEN_KEY=Fernet.generate_key().decode(),
+                LI_ID="fixture",
+                LI_SECRET="fixture",
+                LI_VERSION="test",
+                PUBLIC_URL="https://testserver",
+            ),
+            patch(
+                "core.networks.exchange",
+                return_value={"access_token": "private-fixture"},
+            ),
+            patch("core.networks.read", return_value={"name": "Sam", "sub": "123"}),
+            patch("core.discovery.search", return_value=1),
+        ):
+            link = self.client.post(
+                f"/connect/{self.s.pk}/linkedin/",
+                dict(url="linkedin.com/in/sam", profile=b.pk),
+            ).url
+            state = parse_qs(urlsplit(self.client.post(link).url).query)["state"][0]
+            confirm = self.client.get(
+                "/oauth/linkedin/?state=" + state + "&code=fixture"
+            ).url
+            self.assertContains(self.client.get(confirm), "name=start checked")
+            response = self.client.post(
+                confirm, dict(choice=0, topic="Design", start="on", daily="on")
+            )
+            self.assertEqual(response.url, self.url("review"))
+            self.assertEqual(d.Preferences.objects.get().channel, "linkedin")
+            post = d.Post.objects.get()
+            self.assertEqual(post.status, "Review")
+            self.assertIsNone(post.due)
+            self.assertIsNone(post.account)
+            self.assertEqual(
+                self.client.post(confirm, dict(choice=0, start="on")).status_code, 404
+            )

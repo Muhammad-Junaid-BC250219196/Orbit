@@ -7,7 +7,8 @@
 {% if edit %}<form method=post>{% csrf_token %}<input type=hidden name=active_brand value="{{brand.pk}}">
 <label>Public search terms<input name=query maxlength=120 required value="{{preferences.query|default:brand.industry}}"></label>
 <label><input type=checkbox name=daily {% if preferences.daily %}checked{% endif %}> Refresh daily around 06:00 UTC</label>
-<br><label><input type=checkbox name=prepare {% if preferences.prepare %}checked{% endif %}> Prepare one new reel and caption for review after each search</label><br>
+<br><label><input type=checkbox name=prepare {% if preferences.prepare %}checked{% endif %}> Prepare a new draft for review after each search</label>
+<label>Draft format<select name=channel><option value="">Reel and caption</option>{% for key,label in formats %}<option value="{{key}}" {% if preferences.channel == key %}selected{% endif %}>{{label}}</option>{% endfor %}</select></label>
 <button name=action value=discover>Search coverage</button></form>{% endif %}</section>
 {% for item in topics %}<section><b>{{item.score}} / 100</b> · {{item.publisher}} · {{item.published|date:"M j, Y"}}
 <h2><a href="{{item.url}}" rel=noreferrer target="_blank">{{item.title}}</a></h2>{{item.reason}}

@@ -212,6 +212,7 @@ def begin(request, w, key):
         "connect.html",
         dict(
             stage="url",
+            key=key,
             manual=manual,
             ready=networks.ready(key),
             name=name,
@@ -255,6 +256,7 @@ def authorize(request, nonce):
         "connect.html",
         dict(
             stage="authorize",
+            key=key,
             pending=p,
             name=name,
             icon=icon,
@@ -354,8 +356,17 @@ def callback(request, key):
 
 @login_required
 @never_cache
-@transaction.atomic
 def confirm(request, nonce):
+    result = save_connection(request, nonce)
+    if isinstance(result, tuple):
+        from .setup import first_review
+
+        return first_review(request, *result)
+    return result
+
+
+@transaction.atomic
+def save_connection(request, nonce):
     p = pending_for(request, nonce)
     space = Workspace.objects.select_for_update().get(pk=p.space_id)
     p = pending_for(request, nonce)
@@ -378,6 +389,7 @@ def confirm(request, nonce):
             "connect.html",
             dict(
                 stage="confirm",
+                key=p.platform,
                 options=options,
                 pending=p,
                 brand=p.brand,
@@ -438,7 +450,7 @@ def confirm(request, nonce):
             if x
         )
         b.save(update_fields=["knowledge"])
-    Account.objects.update_or_create(
+    account, created = Account.objects.update_or_create(
         brand=b,
         platform=p.platform,
         subject=chosen["subject"],
@@ -463,8 +475,7 @@ def confirm(request, nonce):
     )
     request.session.pop(session_key, None)
     p.delete()
-    messages.success(
-        request,
-        f"{name} connected. Prepare your first post below. Nothing has been published.",
-    )
+    messages.success(request, f"{name} connected. Nothing has been published.")
+    if request.POST.get("start") and created:
+        return b, account.platform
     return redirect(f"/{space.pk}/social/")

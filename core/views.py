@@ -161,6 +161,9 @@ def panel(request, w, page):
         and os.getenv("STRIPE_WEBHOOK_SECRET")
         and os.getenv("PUBLIC_URL")
     ]
+    from .connections import platforms
+
+    formats = [(key, v[0]) for key, v in platforms.items()]
     preferences = db.Preferences.objects.filter(brand=brand).first() if brand else None
     topics = (
         brand.opportunity_set.filter(
@@ -314,21 +317,25 @@ def panel(request, w, page):
             from .discovery import prepare_review, search
 
             query = data.get("query", "").strip()[:120] or brand.industry
+            channel = data.get("channel", "")
+            if channel and channel not in platforms:
+                return HttpResponseBadRequest("Unknown platform")
             db.Preferences.objects.update_or_create(
                 brand=brand,
                 defaults=dict(
                     query=query,
                     daily=bool(data.get("daily")),
                     prepare=bool(data.get("prepare")),
+                    channel=channel,
                 ),
             )
             try:
                 count = search(brand, query)
                 if count and data.get("prepare"):
-                    if prepare_review(brand, query):
+                    if prepare_review(brand, query, channel):
                         messages.info(
                             request,
-                            "A sourced reel and caption are ready. Review the headline and source before approving.",
+                            "Your draft is ready. Review the headline and source before approving.",
                         )
                         return redirect(f"/{w}/review/")
                     messages.info(

@@ -11,8 +11,9 @@
 <div class="icon {{c.key}}" aria-hidden=true>{{c.icon}}</div>
 <h3>{{c.name}}</h3>
 {% if c.pending %}<p>{% if c.pending.manual %}Personal profile · Manual sharing{% else %}URL saved · Not connected{% endif %}</p><a href="{{c.pending.url}}" rel="noopener noreferrer" target="_blank">Open profile ↗</a>{% endif %}
-<a class="btn" href="/connect/{{w}}/{{c.key}}/">{% if c.pending and not c.ready or c.pending.manual %}Edit saved link{% else %}Connect {{c.name}}{% endif %}</a>
-{% if not c.ready and not c.pending.manual %}<small>Authorization not enabled yet</small>{% endif %}
+<a class="btn" href="/setup/{{w}}/{{c.key}}/">Complete setup →</a>
+<a class="setupguide" href="/connect/{{w}}/{{c.key}}/">{% if c.pending and not c.ready or c.pending.manual %}Edit saved link{% else %}Connect {{c.name}}{% endif %}</a>
+{% if not c.ready and not c.pending.manual %}<small>Manual sharing available · Admin setup pending</small>{% endif %}
 </section>{% endfor %}</div>
 {% else %}<p>Ask your workspace owner to connect an account.</p>{% endif %}
 {% endif %}
