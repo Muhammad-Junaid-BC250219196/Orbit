@@ -480,3 +480,92 @@ class Flow(TestCase):
             self.assertEqual(response.url, checkout.return_value.url)
             self.s.refresh_from_db()
             self.assertEqual(self.s.plan, "Free")
+
+    def test_personal_onboarding(self):
+        start = self.client.get(self.url("overview"))
+        self.assertContains(start, "Post as myself")
+        self.assertContains(start, "Post for a business")
+        path = self.url("brands") + "?new&type=personal"
+        form = self.client.get(path)
+        self.assertNotContains(form, "Business name")
+        self.assertNotContains(form, "competitors")
+        self.client.post(path, dict(action="save", name="Sam"))
+        self.assertFalse(d.Brand.objects.exists())
+        response = self.client.post(
+            path, dict(action="save", name="Sam", industry="UX design"), follow=True
+        )
+        self.assertContains(response, "Sam · Personal")
+        self.assertNotContains(response, "Add brand")
+        b = d.Brand.objects.get()
+        self.assertTrue(b.personal)
+        self.assertEqual(b.products, "")
+        self.assertContains(
+            self.client.get(self.url("social")), "Connect your professional accounts"
+        )
+        self.client.post(
+            self.url("content"), dict(action="save", text="My design tips")
+        )
+        self.assertEqual(b.post_set.get().text, "My design tips")
+        self.client.post(path, dict(action="save", name="Sam2", industry="Marketing"))
+        self.assertEqual(self.s.brand_set.count(), 1)
+
+    def test_switching_preserves_business(self):
+        from django.utils import timezone
+
+        self.test_brand()
+        company = d.Brand.objects.get()
+        company.account_set.create(
+            subject="company",
+            display="Corporate social",
+            expires=timezone.now(),
+            token=b"",
+        )
+        company.post_set.create(text="Business only")
+        self.client.post(
+            self.url("brands") + "?new&type=personal",
+            dict(action="save", name="Sam", industry="Design"),
+        )
+        personal = d.Brand.objects.get(personal=True)
+        self.client.logout()
+        self.client.force_login(self.u)
+        self.assertContains(self.client.get(self.url("overview")), "Sam · Personal")
+        self.assertNotContains(self.client.get(self.url("social")), "Corporate social")
+        self.assertNotContains(self.client.get(self.url("content")), "Business only")
+        self.client.post(self.url("overview"), dict(action="switch", brand=company.pk))
+        stale = self.client.post(
+            self.url("content"),
+            dict(action="save", active_brand=personal.pk, text="stale"),
+        )
+        self.assertEqual(stale.status_code, 400)
+        self.assertContains(self.client.get(self.url("content")), "Business only")
+        self.assertEqual(company.post_set.count(), 1)
+
+    def test_personal_writing(self):
+        from unittest.mock import patch
+
+        from .discovery import draft
+        from .providers import run
+
+        self.client.post(
+            self.url("brands") + "?new&type=personal",
+            dict(action="save", name="Sam", industry="Design"),
+        )
+        b = d.Brand.objects.get()
+        item = d.Opportunity(
+            brand=b, title="Design news", url="https://example.org", publisher="Journal"
+        )
+        self.assertIn("my radar", draft(item))
+        with patch("core.providers.call") as call:
+            call.return_value.json.return_value = dict(
+                status="completed",
+                output=[
+                    dict(
+                        type="message",
+                        content=[dict(type="output_text", text="My perspective")],
+                    )
+                ],
+            )
+            run(b.job_set.create(kind="content"))
+            self.assertIn(
+                "first person singular", call.call_args.args[1]["instructions"]
+            )

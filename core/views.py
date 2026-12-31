@@ -11,6 +11,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django_ratelimit.decorators import ratelimit
 
 from . import models as db
+from .profiles import BusinessForm, PersonalForm
 from .providers import tasks
 
 product = os.getenv("PRODUCT", "Orbit")
@@ -44,7 +45,7 @@ def home(request):
     return redirect(f"/{member.space_id}/overview/")
 
 
-nav.update(brands="Brand intelligence")
+nav.update(brands="Profiles")
 
 
 nav.update(
@@ -105,12 +106,37 @@ def panel(request, w, page):
         .count()
     )
     brands = space.brand_set.all()
-    brand = brands.filter(pk=request.session.get(f"b{w}")).first() or brands.first()
-    if page == "brands" and edit:
-        form = forms.modelform_factory(db.Brand, exclude=["space"])(
-            data or None, instance=None if "new" in request.GET else brand
+    brand = (
+        brands.filter(
+            pk=member.active_profile_id or request.session.get(f"b{w}")
+        ).first()
+        or brands.first()
+    )
+    personal_profile = brands.filter(personal=True).first()
+    business_count = brands.filter(personal=False).count()
+    can_add_business = business_count < capacity[0]
+    choosing = page == "brands" and ("new" in request.GET or not brand)
+    mode = (
+        request.GET.get("type", "")
+        if choosing
+        else ("personal" if brand and brand.personal else "business")
+    )
+    if choosing and request.method == "POST" and not mode:
+        mode = "business"
+    setting_up = choosing and mode in ["personal", "business"]
+    if page == "brands" and edit and (not choosing or setting_up):
+        personal_mode = mode == "personal"
+        profile_form = PersonalForm if personal_mode else BusinessForm
+        initial = {}
+        if personal_mode and choosing:
+            initial = dict(
+                name=request.user.get_full_name() or request.user.username,
+                voice="Conversational and professional",
+                languages="English",
+            )
+        form = profile_form(
+            data or None, instance=None if choosing else brand, initial=initial
         )
-
     from . import networks
     from .billing import checkout
     from .linkedin import cipher
@@ -148,7 +174,7 @@ def panel(request, w, page):
             query=preferences.query,
             published__gte=timezone.now() - timezone.timedelta(days=7),
         ).order_by("-score", "-published")[:12]
-    studio = brand and page in tasks
+    studio = brand and page in tasks and not choosing
     jobs = (
         brand.job_set.filter(kind=page).defer("payload").order_by("-pk")[:25]
         if studio
@@ -243,7 +269,7 @@ def panel(request, w, page):
             brand.pk if brand else ""
         ):
             return HttpResponseBadRequest(
-                "Brand changed in another tab. Reload before saving."
+                "Active profile changed in another tab. Reload before saving."
             )
         if (
             action == "provider"
@@ -333,7 +359,7 @@ def panel(request, w, page):
             if action == "write" and configured and used < capacity[1]:
                 j = brand.job_set.create(
                     kind="content",
-                    prompt=f"Write a concise post in {brand.languages} for {brand.audience}. Use only this headline as evidence, attribute it and include the source URL. {topic.title} — {topic.publisher} {topic.url}",
+                    prompt=f"Write a concise post in {brand.languages} for {brand.audience or 'my professional network'}. Use only this headline as evidence, attribute it and include the source URL. {topic.title} — {topic.publisher} {topic.url}",
                 )
                 return redirect(f"/{w}/content/")
             if action == "reel":
@@ -380,9 +406,10 @@ def panel(request, w, page):
                         "Could not render. Use up to six short scenes and avoid long URLs.",
                     )
         elif action == "switch":
-            request.session[f"b{w}"] = get_object_or_404(
-                brands, pk=data.get("brand")
-            ).pk
+            member.active_profile = get_object_or_404(brands, pk=data.get("brand"))
+            member.save(update_fields=["active_profile"])
+            request.session[f"b{w}"] = member.active_profile_id
+            return redirect(f"/{w}/overview/")
         elif action == "save" and form is not None and edit:
             if not form.is_valid():
                 return render(
@@ -411,13 +438,27 @@ def panel(request, w, page):
                 if page == "content":
                     obj.revision_set.create(text=obj.text)
                 return redirect(request.path)
-            if not obj.pk and brands.count() >= capacity[0]:
-                messages.error(request, "Brand limit reached.")
-                return redirect(request.path)
+            if choosing and personal_mode and personal_profile:
+                messages.error(
+                    request, "A personal profile already exists. Select it in Profiles."
+                )
+                return redirect(f"/{w}/brands/")
+            if choosing and not personal_mode and not can_add_business:
+                messages.error(request, "Business profile limit reached.")
+                return redirect(f"/{w}/brands/")
             obj.space = space
+            obj.personal = personal_mode
             obj.save()
+            member.active_profile = obj
+            member.save(update_fields=["active_profile"])
             request.session[f"b{w}"] = obj.pk
-            return redirect(f"/{w}/{page}/")
+            messages.success(
+                request,
+                "Personal profile saved."
+                if obj.personal
+                else "Business profile saved.",
+            )
+            return redirect(f"/{w}/overview/" if choosing else request.path)
 
         elif action == "use" and brand and edit and page in ("content", "brands"):
             j = get_object_or_404(
@@ -601,3 +642,11 @@ def health(request):
     with connection.cursor() as cursor:
         cursor.execute("SELECT 1")
     return JsonResponse({"ok": True})
+
+
+@login_required
+def profiles(request):
+    membership = request.user.member_set.order_by("pk").first()
+    if not membership:
+        raise PermissionDenied
+    return redirect(f"/{membership.space_id}/brands/")

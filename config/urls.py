@@ -19,6 +19,7 @@ urlpatterns = [
     path("logout/", LogoutView.as_view()),
     path("register/", v.register),
     path("", v.home),
+    path("profiles/", v.profiles),
     path("<int:w>/<slug:page>/", v.panel),
 ]
 urlpatterns.append(path("media/<int:pk>/", v.download))

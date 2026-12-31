@@ -6,13 +6,11 @@
 <main><header>{{space}} &nbsp; / &nbsp; {{title}} <button onclick="document.body.classList.toggle('dark');localStorage.dark=document.body.className">◐ Theme</button></header>
 <h1>{{title}}</h1>
 {% for msg in messages %}<p role=alert>{{msg}}</p>{% endfor %}
-{% if page == 'overview' %}<section>Publishing {% if space.paused %}paused{% else %}enabled{% endif %}{% if owner %}<form method=post>{% csrf_token %}<input type=hidden name=active_brand value="{{brand.pk}}"><button name=action value=pause>{% if space.paused %}Resume{% else %}Pause all{% endif %}</button></form>{% endif %}</section>{% endif %}
+{% if page == 'overview' and brand %}<section>Workspace publishing {% if space.paused %}paused{% else %}enabled{% endif %}{% if owner %}<form method=post>{% csrf_token %}<input type=hidden name=active_brand value="{{brand.pk}}"><button name=action value=pause>{% if space.paused %}Resume{% else %}Pause all{% endif %}</button></form>{% endif %}</section>{% endif %}
 {% if page == 'team' %}{% for m in space.member_set.all %}<section>{{m.user}} · {{m.role}}</section>{% endfor %}{% endif %}
 
-{% if brands %}<form method=post action="/{{w}}/overview/">{% csrf_token %}<input type=hidden name=active_brand value="{{brand.pk}}"><input type=hidden name=action value=switch><label>Active brand<select name=brand onchange="this.form.submit()">{% for b in brands %}<option value="{{b.pk}}" {% if brand == b %}selected{% endif %}>{{b}}</option>{% endfor %}</select></label></form>{% endif %}
-{% if not brand and page != 'brands' %}<section><h2>Set up your first brand</h2><p>Add your audience, voice and goals to start planning content.</p><a class=btn href="/{{w}}/brands/">+ Add brand</a></section>{% endif %}
-{% if page == 'brands' and edit %}<a class=btn href="?new">+ New brand</a>{% endif %}
-
+{% include 'profiles.html' %}
+{% if brand or page == 'billing' or page == 'providers' or page == 'clients' or page == 'settings' or page == 'team' %}
 {% include 'workflows.html' %}
 {% if page == 'providers' or studio %}<section><b>{{provider|default:"AI generation"}}</b> · {% if configured %}Key configured{% else %}<a href="/{{w}}/providers/">Configure a compatible AI provider</a>{% endif %}
 {% if studio and edit and configured %}<form method=post>{% csrf_token %}<input type=hidden name=active_brand value="{{brand.pk}}">{% if page == "videos" %}<select name=mode><option value=script>AI script with animated text</option>{% if provider != "Groq" %}<option value=cinematic>Generative footage · requires video model access</option>{% endif %}</select>{% endif %}<textarea name=prompt placeholder="Describe your goals or add instructions"></textarea><button name=action value=generate>Queue {{title|lower}}</button></form>{% endif %}</section>{% endif %}
@@ -37,11 +35,12 @@
 {% if page == 'analytics' %}<section><h2>Publishing activity</h2>Current status across all posts · Reach, clicks and engagement unavailable{% for label,count in stats %}<details><summary>{{label}} · {{count}} <progress value="{{count}}" max="{{posts.count|default:1}}"></progress></summary>{% for p in posts %}{% if p.status == label %}<p>{{p.text}}</p>{% endif %}{% endfor %}</details>{% endfor %}</section>{% else %}
 <section class=banner><h2>Plan your next post</h2><a class=btn href="/{{w}}/content/">+ Create post</a> <a href="/{{w}}/research/">Explore topics →</a></section><section><h2>Recent posts</h2>{% for p in recent %}<p><b>{{p.status}}</b> &nbsp; {{p.text|truncatechars:80}}</p>{% empty %}Saved drafts and scheduled posts will appear here.{% endfor %}</section>{% endif %}{% endif %}
 
-{% if page == 'billing' %}<section><h2>{{space.plan}}</h2>{{brands.count}} / {{capacity.0}} brands · {{used}} / {{capacity.1}} monthly generation requests · {{capacity.2}} connected accounts allowed
+{% if page == 'billing' %}<section><h2>{{space.plan}}</h2>{{business_count}} / {{capacity.0}} business profiles · {{personal_profile|yesno:'1,0,0'}} / 1 personal profile · {{used}} / {{capacity.1}} monthly generation requests · {{capacity.2}} connected accounts allowed
 {% if portal %}<form method=post>{% csrf_token %}<input type=hidden name=active_brand value="{{brand.pk}}"><button name=action value=portal>Manage subscription</button></form>{% else %}<p>Contact your administrator for plan changes.</p>{% endif %}</section>{% endif %}
 {% if page == 'clients' %}<section>{% if owner and not space.agency_id and space.plan == 'Agency' or owner and not space.agency_id and space.plan == 'Enterprise' %}<form method=post>{% csrf_token %}<input type=hidden name=active_brand value="{{brand.pk}}"><label>Client workspace name<input name=name required></label><button name=action value=client>Create client workspace</button></form>{% else %}Client workspace creation requires an Agency or Enterprise owner.{% endif %}</section>{% endif %}
 {% if page == 'team' and owner %}<section><form method=post>{% csrf_token %}<input type=hidden name=active_brand value="{{brand.pk}}"><label>Registered username<input name=username required></label><select name=role><option>Viewer</option><option>Editor</option><option>Reviewer</option></select><input type=hidden name=action value=member><button>Grant role</button><button name=remove value=yes>Remove access</button></form></section>{% endif %}
 {% if page == 'settings' %}<section><h2>Workspace activity</h2>{% for log in space.audit_set.all|slice:":50" %}<p>{{log.created}} · {{log.actor}} · {{log.action}}</p>{% empty %}No recorded actions.{% endfor %}</section>{% endif %}
-{% if form %}<section><form method=post>{% csrf_token %}<input type=hidden name=active_brand value="{{brand.pk}}">{{form.as_p}}<button name=action value=save>Save</button></form></section>{% endif %}
+{% endif %}
+{% if form %}<section>{% if page == 'brands' %}<h2>{% if personal_mode %}Personal details{% else %}Business details{% endif %}</h2>{% endif %}<form method=post>{% csrf_token %}<input type=hidden name=active_brand value="{{brand.pk}}">{{form.as_p}}<button name=action value=save>{% if page == 'brands' %}Save profile{% else %}Save{% endif %}</button></form></section>{% endif %}
 {% for row in rows %}<section>{{row}}</section>{% endfor %}</main>
 <script>document.body.className=localStorage.dark||'';document.querySelectorAll('form').forEach(f=>f.onsubmit=()=>f.style.opacity='.55')</script>

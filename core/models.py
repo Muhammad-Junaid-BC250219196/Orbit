@@ -22,6 +22,7 @@ class Workspace(m.Model):
 
 
 class Member(m.Model):
+    active_profile = F("Brand", m.SET_NULL, null=True, blank=True)
     user = F(User, C)
     space = F(Workspace, C)
     role = label()
@@ -38,6 +39,17 @@ class Audit(m.Model):
 
 
 class Brand(m.Model):
+    personal = m.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            m.UniqueConstraint(
+                fields=["space"],
+                condition=m.Q(personal=True),
+                name="one_personal_per_workspace",
+            )
+        ]
+
     space = F(Workspace, C)
     name = label()
     website = m.URLField(blank=True)

@@ -4,7 +4,7 @@ Production runs at https://orbit-solutions-sigma.vercel.app/ . Sign in as a work
 
 ## First reel without API keys
 
-1. In Brand intelligence save the business, industry, audience, voice, language and goals.
+1. In Profiles choose Post as myself for personal branding or Post for a business. Personal setup requires only a public name and professional niche. Existing business profiles are preserved. Each workspace can add one personal profile alongside its business allowance. Use Posting as to switch. Accounts, posts and research belong to the selected profile. Team access, quotas, provider credentials and publishing pause are shared within the workspace.
 2. Open AI research. Type a narrow public search phrase with a market name. Search sends that phrase to Google News. The feed uses US English, covers the last week and ranks up to 12 stories by word overlap, recency and repeated terms. This is news coverage, not social engagement measurement.
 3. Select Prepare one new reel and caption for review. Enable daily refresh for recurring searches. Re-submit without the checkboxes to stop. The daily task selects an unused headline and creates a sourced English caption and three silent scenes. If no fresh result is available, it creates nothing.
 4. In Approval center, read the original article, verify facts and usage rights, and preview both caption and video. Return to drafts for changes or approve. Changes invalidate approval. To create a separate version for another network use Copy for another channel and submit again.

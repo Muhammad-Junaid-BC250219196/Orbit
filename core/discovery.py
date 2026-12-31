@@ -85,6 +85,10 @@ def search(brand, query):
 def draft(item):
     b = item.brand
     tag = "".join(re.findall(r"\w+", b.industry))[:40]
+    if b.personal:
+        return f"One headline on my radar in {b.industry}:\n\n{item.title}\n\nI’m curious how others in the field see this. What would you pay attention to next?\n\nSource: {item.publisher} · {item.url}\n#{tag}"[
+            :3000
+        ]
     return f"What could this mean for {b.audience}?\n\n{item.title}\n\nWhich part matters most to you?\n\nSource: {item.publisher} · {item.url}\n#{tag}"[
         :3000
     ]
@@ -121,6 +125,8 @@ def prepare_review(brand, query):
         if not item:
             return None
         script = f"{item.title[:190]}\n{item.publisher[:75]} • {item.published.date()}\nWhat does this mean for {brand.audience[:105]}?"
+        if brand.personal:
+            script = f"{item.title[:190]}\n{item.publisher[:75]} • {item.published.date()}\nHow do you see this shaping {brand.industry}?"
         j = Job(brand=brand, kind="videos", prompt=script)
         save(j, render(brand.name, script, True), "mp4")
         j.save()

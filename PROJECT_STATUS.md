@@ -17,3 +17,5 @@ Current deployment supersedes previous phase notes. See INTEGRATIONS.md for oper
 | Remaining original scope | Not implemented | Full provider catalog, advanced editing and voiceover, calendar grid, notifications, autonomous campaign optimization, full reports, privacy self-service and comprehensive production audit |
 
 No production social account, payment or paid generation was exercised. Live QA created isolated test workspaces, sample drafts and media. No production customer records were used.
+
+Personal branding update — 25 local tests passed including onboarding, persistent profile selection, isolated business accounts and drafts, and first-person writing instructions. Existing business records keep their original IDs.
