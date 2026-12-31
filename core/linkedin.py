@@ -74,12 +74,15 @@ def callback(request):
         from .models import Account
 
         if (
-            not brand.account_set.filter(subject=profile["sub"]).exists()
+            not brand.account_set.filter(
+                platform="linkedin", subject=profile["sub"]
+            ).exists()
             and Account.objects.filter(brand__space=brand.space).count()
             >= limits[brand.space.plan][2]
         ):
             raise ValueError()
         brand.account_set.update_or_create(
+            platform="linkedin",
             subject=profile["sub"],
             defaults=dict(
                 display=profile["name"][:120],

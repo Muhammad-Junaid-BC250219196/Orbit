@@ -1,7 +1,4 @@
 import base64
-import uuid
-
-from django.core.files.base import ContentFile
 
 
 def generate(j, call):
@@ -18,7 +15,10 @@ def generate(j, call):
 def save(j, data, ext):
     if not data:
         raise ValueError()
-    j.asset.save(f"{uuid.uuid4()}.{ext}", ContentFile(data), save=False)
+    if len(data) > 3800000:
+        raise ValueError("Asset exceeds delivery limit")
+    j.payload = data
+    j.mime = {"mp4": "video/mp4", "png": "image/png", "jpg": "image/jpeg"}[ext]
     j.state = "Complete"
 
 

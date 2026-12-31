@@ -1,0 +1,33 @@
+{% if page == "overview" and brand %}<section><h2>From niche to review</h2>
+<p>Search your industry, prepare a sourced caption and reel, then review both before choosing where and when to publish.</p>
+<a class=btn href="/{{w}}/research/">Find a topic</a> <a class=btn href="/{{w}}/review/">Review posts</a> <a href="/{{w}}/social/">Connect accounts</a></section>{% endif %}
+{% if page == 'research' and brand %}
+<section class=banner><h2>What’s happening in your niche?</h2>
+<p>Google News · Last seven days · US English edition. Scores reflect headline matches, recency and recurring keywords. Social reach and search volume are unknown.</p>
+{% if edit %}<form method=post>{% csrf_token %}<input type=hidden name=active_brand value="{{brand.pk}}">
+<label>Public search terms<input name=query maxlength=120 required value="{{preferences.query|default:brand.industry}}"></label>
+<label><input type=checkbox name=daily {% if preferences.daily %}checked{% endif %}> Refresh daily around 06:00 UTC</label>
+<br><label><input type=checkbox name=prepare {% if preferences.prepare %}checked{% endif %}> Prepare one new reel and caption for review after each search</label><br>
+<button name=action value=discover>Search coverage</button></form>{% endif %}</section>
+{% for item in topics %}<section><b>{{item.score}} / 100</b> · {{item.publisher}} · {{item.published|date:"M j, Y"}}
+<h2><a href="{{item.url}}" rel=noreferrer target="_blank">{{item.title}}</a></h2>{{item.reason}}
+{% if edit %}<form method=post>{% csrf_token %}<input type=hidden name=id value="{{item.pk}}"><button name=action value=topic>Draft with source</button><button name=action value=reel>Make a reel</button>{% if configured %}<button name=action value=write>Queue AI caption</button>{% endif %}</form>{% endif %}</section>{% endfor %}{% endif %}
+{% if brand and edit and page == "videos" or brand and edit and page == "images" %}
+<section><h2>{% if page == 'videos' %}Create a vertical reel{% else %}Design a story card{% endif %}</h2>
+<form method=post>{% csrf_token %}<input type=hidden name=active_brand value="{{brand.pk}}">
+<label>{% if page == "videos" %}One scene per line · 4 seconds per scene · up to 6 scenes · silent MP4{% else %}Branded JPEG · 720 × 1280{% endif %}
+<textarea required name=script maxlength="{% if page == 'videos' %}1205{% else %}200{% endif %}" placeholder="Add your headline here">{% if page == 'videos' %}{{script}}{% endif %}</textarea></label>
+<p>Use Latin characters, up to 200 per scene. Review the preview before approval.</p>
+<button name=action value=render>Render without AI</button></form></section>{% endif %}
+{% if page == 'providers' and owner %}<section><h2>Workspace AI key</h2>
+<p>Keys are encrypted. Workspace editors can run requests billed to the selected account. Groq supports writing and headline research. OpenAI also supports web search and image generation. Video API access depends on the provider.</p>
+<form method=post>{% csrf_token %}<label>Service<select name=provider><option>Groq</option><option>OpenAI</option></select></label>
+<label>API key<input name=secret type=password autocomplete=off required maxlength=512></label><button name=action value=provider>Save encrypted key</button></form>
+{% if provider %}<form method=post>{% csrf_token %}<button name=action value=remove-key>Remove {{provider}} key</button></form>{% endif %}</section>{% endif %}
+{% if page == 'social' and brand %}
+<section><h2>Connect your channels</h2><p>Use a Facebook Page and its linked Instagram professional account. TikTok sends video to your creator inbox for final approval. YouTube may restrict visibility until API review. Pinterest uses public boards.</p></section>
+<div class=channels>{% for key,available,callback,prefix in channels %}<section><h3>{{key|title}}</h3>
+{% if available and owner %}<form method=post>{% csrf_token %}<input type=hidden name=active_brand value="{{brand.pk}}"><input type=hidden name=network value="{{key}}"><button name=action value=network>Connect {{key|title}}</button></form>{% elif not available %}Developer app required <details><summary>Setup</summary>Set {{prefix}}_ID and {{prefix}}_SECRET on the server. Register this redirect URL <code>{{callback}}</code></details>{% endif %}</section>{% endfor %}</div>{% endif %}
+{% if page == 'calendar' and owner %}<section>Scheduled delivery runs daily around 06:00 UTC. Only approved posts whose scheduled time has passed are eligible. TikTok and YouTube submissions require platform verification.
+{% if live and not space.paused %}<form method=post action="/dispatch/{{w}}/">{% csrf_token %}<button>Publish due posts now</button></form>{% endif %}</section>{% endif %}
+{% if page == 'billing' and owner and space.plan == 'Free' %}<section><h2>Upgrade with Stripe</h2>{% for plan in plans %}<form method=post>{% csrf_token %}<input type=hidden name=plan value="{{plan}}"><button name=action value=checkout>Review {{plan}} pricing on Stripe</button></form>{% empty %}Stripe checkout needs a payment account, webhook and subscription prices.{% endfor %}</section>{% endif %}

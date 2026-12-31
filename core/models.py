@@ -58,6 +58,12 @@ class Brand(m.Model):
 
 
 class Job(m.Model):
+    payload = m.BinaryField(blank=True, default=bytes)
+    mime = m.CharField(max_length=30, blank=True)
+
+    def __str__(self):
+        return f"{self.kind} #{self.pk} · {self.prompt[:60]}"
+
     brand = F(Brand, C)
     kind = label()
     prompt = m.TextField()
@@ -84,6 +90,9 @@ class Campaign(m.Model):
 
 
 class Post(m.Model):
+    media = F(Job, m.PROTECT, null=True, blank=True)
+    approved_by = F(User, m.SET_NULL, null=True, blank=True)
+    approved_version = m.PositiveIntegerField(null=True, blank=True)
     account = F("Account", m.SET_NULL, null=True, blank=True)
     due = m.DateTimeField(null=True, blank=True, db_index=True)
     external = m.CharField(max_length=512, blank=True)
@@ -104,6 +113,9 @@ class Revision(m.Model):
 
 
 class Account(m.Model):
+    platform = m.CharField(max_length=32, default="linkedin")
+    refresh = m.BinaryField(blank=True, default=bytes)
+    destination = m.CharField(max_length=255, blank=True)
     brand = F(Brand, C)
     subject = m.CharField(max_length=255)
     display = label()
@@ -111,7 +123,7 @@ class Account(m.Model):
     expires = m.DateTimeField()
 
     class Meta:
-        unique_together = ("brand", "subject")
+        unique_together = ("brand", "platform", "subject")
 
     def __str__(self):
         return self.display
@@ -122,3 +134,32 @@ class Event(m.Model):
     reference = m.CharField(unique=True, max_length=255)
     created = m.DateTimeField(auto_now_add=True)
     kind = label()
+
+
+class Opportunity(m.Model):
+    selection = m.DateTimeField(null=True, blank=True)
+    brand = F(Brand, C)
+    query = label()
+    title = m.TextField()
+    url = m.URLField(max_length=2048)
+    publisher = m.TextField()
+    published = m.DateTimeField()
+    score = m.PositiveIntegerField()
+    reason = m.TextField()
+
+    class Meta:
+        unique_together = ("brand", "title")
+
+
+class Preferences(m.Model):
+    prepare = m.BooleanField(default=False)
+    brand = m.OneToOneField(Brand, C)
+    query = label()
+    daily = m.BooleanField(default=False)
+    last = m.DateField(null=True)
+
+
+class ProviderKey(m.Model):
+    space = m.OneToOneField(Workspace, C)
+    encrypted = m.BinaryField()
+    provider = label()

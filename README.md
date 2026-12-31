@@ -1,3 +1,5 @@
+See [current Vercel and integration setup](INTEGRATIONS.md).
+
 # Orbit
 The Orbit a configurable AI social media management application, in the Cloud workspace.
 
@@ -30,7 +32,7 @@ Keep secrets in the process environment via a secret manager. No dotenv loader i
 
 * OpenAI uses OPENAI_API_KEY and optional TEXT_MODEL. Web search sends brand context and prior results to the provider. Image and video use gpt-image-1 and sora-2. Confirm current model availability and account permissions first. Generation can cost money. Each queued request counts toward the UTC monthly quota, including failures.
 * LinkedIn requires LI_ID, LI_SECRET, LI_CALLBACK (full HTTPS URL ending in /oauth/linkedin/) and TOKEN_KEY (a Fernet key). Enable OpenID Connect and Share on LinkedIn, then confirm w_member_social and API access. Set LI_VERSION to a supported YYYYMM. LIVE_PUBLISH=yes permits public text delivery on resumed workspaces. Leave unset during evaluation. Disconnect removes the local token. Revoke separately on LinkedIn.
-* Stripe requires STRIPE_KEY, PUBLIC_URL without a trailing slash, STRIPE_WEBHOOK_SECRET and PRICE_STARTER, PRICE_PRO, PRICE_AGENCY or PRICE_ENTERPRISE. Use test mode first. Link one existing customer per workspace through Django admin. Configure the portal and send customer.subscription.created, updated and deleted events to /stripe/. Assumes one subscription with one price. No checkout. Plan limits in core/billing.py are provisional. Agency children start on Free.
+* Stripe requires STRIPE_KEY, PUBLIC_URL without a trailing slash, STRIPE_WEBHOOK_SECRET and PRICE_STARTER, PRICE_PRO, PRICE_AGENCY or PRICE_ENTERPRISE. Use test mode first. Link one existing customer per workspace through Django admin if migrating an existing Stripe account. Configure the portal and send customer.subscription.created, updated and deleted events to /stripe/. Assumes one subscription with one price. See INTEGRATIONS.md for checkout setup. Plan limits in core/billing.py are provisional. Agency children start on Free.
 * Create an operator via python manage.py createsuperuser and use /admin/ for workspace administration.
 
 ## Before deployment
@@ -43,4 +45,4 @@ Back up PostgreSQL and private media together, encrypt backups, and protect TOKE
 
 Use the Django preset, repository root and main branch. The build requires a strong stable SECRET_KEY (or DJANGO_SECRET_KEY) and a dedicated PostgreSQL DATABASE_URL (or POSTGRES_URL). Use TLS and a pooled runtime connection. Production builds run migrations before traffic moves. Back up first and keep schema changes backwards compatible. Previews need a separately migrated test database. Never attach production data to untrusted branch builds.
 
-Set PUBLIC_SIGNUP=yes for open registration only after reviewing abuse controls. Leave paid generation credentials unset during public testing. Test /api/v1/health/, /register/, /login/ and / after deploy. Vercel serves collected static files. Configure HOSTS for extra custom domains. The web deployment does not run manage.py worker or provide persistent private media storage. Provision those separately before enabling background work.
+Set PUBLIC_SIGNUP=yes for open registration only after reviewing abuse controls. Leave paid generation credentials unset during public testing. Test /api/v1/health/, /register/, /login/ and / after deploy. Vercel serves collected static files. Configure HOSTS for extra custom domains. The protected daily cron and PostgreSQL media storage are described in INTEGRATIONS.md. Use a separate worker for frequent dispatch.

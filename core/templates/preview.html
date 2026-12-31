@@ -1,0 +1,1 @@
+{% if p.media_id %}{% if p.media.kind == 'videos' %}<video controls preload=metadata src="/media/{{p.media_id}}/"></video>{% else %}<img alt="Attached post preview" src="/media/{{p.media_id}}/">{% endif %}{% endif %}

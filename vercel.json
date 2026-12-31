@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "django",
+  "crons": [{"path":"/api/v1/cron/","schedule":"0 6 * * *"}],
   "buildCommand": "python vercel_build.py"
 }

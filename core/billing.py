@@ -9,8 +9,8 @@ from django.views.decorators.http import require_POST
 from .models import Workspace
 
 limits = {
-    "Free": (1, 5, 1),
-    "Starter": (3, 50, 3),
+    "Free": (1, 5, 7),
+    "Starter": (3, 50, 10),
     "Pro": (10, 200, 15),
     "Agency": (25, 500, 50),
     "Enterprise": (100, 2000, 200),
@@ -55,3 +55,26 @@ def webhook(request):
             s.billing_time = e.created
             s.save()
     return HttpResponse()
+
+
+def checkout(space, plan):
+    price = os.environ["PRICE_" + plan.upper()]
+    base = os.environ["PUBLIC_URL"].rstrip("/") + f"/{space.pk}/billing/"
+    key = os.environ["STRIPE_KEY"]
+    if not space.customer:
+        space.customer = stripe.Customer.create(
+            api_key=key,
+            metadata={"workspace": str(space.pk)},
+            idempotency_key=f"orbit-workspace-{space.pk}",
+        ).id
+        space.save(update_fields=["customer"])
+    return stripe.checkout.Session.create(
+        api_key=key,
+        customer=space.customer,
+        mode="subscription",
+        line_items=[{"price": price, "quantity": 1}],
+        success_url=base,
+        cancel_url=base,
+        client_reference_id=str(space.pk),
+        allow_promotion_codes=True,
+    ).url

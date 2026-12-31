@@ -87,7 +87,10 @@ class Flow(TestCase):
 
         self.test_brand()
         with patch.dict("os.environ", OPENAI_API_KEY="fixture"):
-            self.client.post(self.url("videos"), dict(action="generate", prompt="test"))
+            self.client.post(
+                self.url("videos"),
+                dict(action="generate", prompt="test", mode="cinematic"),
+            )
         j = d.Job.objects.get()
         api = Mock()
         api.return_value.json.return_value = dict(id="v", status="queued")
@@ -307,3 +310,173 @@ class Flow(TestCase):
                 ).status_code,
                 400,
             )
+
+    def test_real_render_and_review(self):
+        self.test_brand()
+        self.client.post(
+            self.url("videos"), dict(action="render", script="Welcome\nSecond scene")
+        )
+        j = d.Job.objects.get()
+        self.assertIn(b"ftyp", bytes(j.payload)[:20])
+        self.assertEqual(self.client.get(f"/media/{j.pk}/").status_code, 200)
+        self.client.post(
+            self.url("content"), dict(action="save", text="unapproved", media=j.pk)
+        )
+        self.assertFalse(d.Post.objects.exists())
+        self.client.post(self.url("videos"), dict(action="accept", id=j.pk))
+        self.client.post(
+            self.url("content"), dict(action="save", text="caption", media=j.pk)
+        )
+        p = d.Post.objects.get()
+        self.client.post(self.url("content"), dict(action="submit", id=p.pk))
+        self.client.post(
+            self.url("review"), dict(action="Approve", id=p.pk, version=p.version)
+        )
+        p.refresh_from_db()
+        self.assertEqual(p.approved_by, self.u)
+        self.client.post(
+            self.url("content") + f"?id={p.pk}", dict(action="save", text="changed")
+        )
+        p.refresh_from_db()
+        self.assertIsNone(p.approved_version)
+        self.assertEqual(p.status, "Draft")
+        self.client.force_login(d.User.objects.create_user("outsider"))
+        self.assertEqual(self.client.get(f"/media/{j.pk}/").status_code, 404)
+
+    def test_current_news(self):
+        from email.utils import formatdate
+        from unittest.mock import patch
+
+        self.test_brand()
+        with patch("core.discovery.requests.get") as get:
+            get.return_value.content = f"<rss><channel><item><title>Test industry - Newsroom</title><source>Newsroom</source><pubDate>{formatdate(usegmt=True)}</pubDate><link>https://news.google.com/rss/articles/test</link></item></channel></rss>".encode()
+            for _ in range(2):
+                self.client.post(
+                    self.url("research"), dict(action="discover", query="industry")
+                )
+        topic = d.Opportunity.objects.get()
+        self.client.post(self.url("research"), dict(action="topic", id=topic.pk))
+        self.assertIn(topic.url, d.Post.objects.get().text)
+        self.assertEqual(self.client.get("/api/v1/cron/").status_code, 403)
+
+    def test_networks(self):
+        from .networks import configs
+
+        for network in configs:
+            self.assertEqual(
+                self.client.get(f"/oauth/{network}/?state=bad&code=bad").status_code,
+                400,
+            )
+
+    def test_reject_missing_approval(self):
+        from unittest.mock import patch
+
+        from django.utils import timezone
+
+        from .publishing import publish
+
+        self.test_brand()
+        self.s.paused = False
+        self.s.save()
+        post = d.Post.objects.create(
+            brand=d.Brand.objects.get(),
+            text="blocked",
+            due=timezone.now(),
+            status="Scheduled",
+        )
+        with (
+            patch.dict("os.environ", LIVE_PUBLISH="yes"),
+            patch("core.publishing.send") as send,
+        ):
+            publish()
+            send.assert_not_called()
+        post.refresh_from_db()
+        self.assertEqual(post.status, "Review")
+
+    def test_daily_review(self):
+        from unittest.mock import patch
+
+        from django.utils import timezone
+
+        self.test_brand()
+        b = d.Brand.objects.get()
+        d.Preferences.objects.create(brand=b, query="test", daily=True, prepare=True)
+        d.Opportunity.objects.create(
+            brand=b,
+            query="test",
+            title="Test headline",
+            publisher="Journal",
+            url="https://example.com",
+            published=timezone.now(),
+            score=50,
+        )
+        with (
+            patch.dict("os.environ", CRON_SECRET="fixture"),
+            patch("core.runner.search", return_value=1),
+        ):
+            for _ in range(2):
+                self.assertEqual(
+                    self.client.get(
+                        "/api/v1/cron/", HTTP_AUTHORIZATION="Bearer fixture"
+                    ).status_code,
+                    200,
+                )
+        post = d.Post.objects.get()
+        self.assertEqual(post.status, "Review")
+        self.assertFalse(post.media.approved)
+        self.assertIsNone(post.account)
+        self.assertIsNone(post.approved_by)
+
+    def test_groq_reel(self):
+        from unittest.mock import patch
+
+        from cryptography.fernet import Fernet
+
+        from .runner import execute
+
+        self.test_brand()
+        with (
+            patch.dict("os.environ", TOKEN_KEY=Fernet.generate_key().decode()),
+            patch("core.providers.requests.post") as call,
+        ):
+            self.client.post(
+                self.url("providers"),
+                dict(
+                    action="provider", provider="Groq", secret="sample-provider-fixture"
+                ),
+            )
+            self.assertNotIn(
+                b"sample-provider-fixture", bytes(d.ProviderKey.objects.get().encrypted)
+            )
+            call.return_value.json.return_value = {
+                "choices": [{"message": {"content": "First scene\nSecond scene"}}]
+            }
+            self.client.post(self.url("videos"), dict(action="generate", prompt="test"))
+            j = d.Job.objects.get()
+            execute(j)
+            j.refresh_from_db()
+            self.assertEqual(j.mime, "video/mp4")
+            self.assertFalse(j.approved)
+
+    def test_checkout(self):
+        from unittest.mock import patch
+
+        with (
+            patch.dict(
+                "os.environ",
+                STRIPE_KEY="test",
+                PRICE_PRO="price_test",
+                PUBLIC_URL="https://example.com",
+                STRIPE_WEBHOOK_SECRET="test",
+            ),
+            patch("stripe.Customer.create") as customer,
+            patch("stripe.checkout.Session.create") as checkout,
+        ):
+            customer.return_value.id = "cus_fixture"
+            checkout.return_value.url = "https://checkout.stripe.com/example"
+            response = self.client.post(
+                self.url("billing"), dict(action="checkout", plan="Pro")
+            )
+            self.assertEqual(response.url, checkout.return_value.url)
+            self.s.refresh_from_db()
+            self.assertEqual(self.s.plan, "Free")

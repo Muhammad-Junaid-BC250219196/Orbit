@@ -93,12 +93,17 @@ def panel(request, w, page):
     from .billing import limits
 
     capacity = limits[space.plan]
-    used = db.Job.objects.filter(
-        brand__space=space,
-        created__gte=timezone.now().replace(
-            day=1, hour=0, minute=0, second=0, microsecond=0
-        ),
-    ).count()
+    used = (
+        db.Job.objects.exclude(mime="image/jpeg")
+        .exclude(mime="video/mp4", remote="")
+        .filter(
+            brand__space=space,
+            created__gte=timezone.now().replace(
+                day=1, hour=0, minute=0, second=0, microsecond=0
+            ),
+        )
+        .count()
+    )
     brands = space.brand_set.all()
     brand = brands.filter(pk=request.session.get(f"b{w}")).first() or brands.first()
     if page == "brands" and edit:
@@ -106,9 +111,49 @@ def panel(request, w, page):
             data or None, instance=None if "new" in request.GET else brand
         )
 
-    configured = bool(os.getenv("OPENAI_API_KEY"))
+    from . import networks
+    from .billing import checkout
+    from .linkedin import cipher
+
+    channels = [
+        (k, networks.ready(k), networks.callback_url(k), v[0])
+        for k, v in networks.configs.items()
+    ]
+    provider = (
+        db.ProviderKey.objects.filter(space=space)
+        .values_list("provider", flat=True)
+        .first()
+    )
+    configured = bool(provider or os.getenv("OPENAI_API_KEY")) and not (
+        provider == "Groq" and page == "images"
+    )
+    plans = [
+        name
+        for name in limits
+        if os.getenv("PRICE_" + name.upper())
+        and os.getenv("STRIPE_KEY")
+        and os.getenv("STRIPE_WEBHOOK_SECRET")
+        and os.getenv("PUBLIC_URL")
+    ]
+    preferences = db.Preferences.objects.filter(brand=brand).first() if brand else None
+    topics = (
+        brand.opportunity_set.filter(
+            published__gte=timezone.now() - timezone.timedelta(days=7)
+        ).order_by("-score", "-published")[:12]
+        if brand and page == "research"
+        else []
+    )
+    if preferences and page == "research":
+        topics = brand.opportunity_set.filter(
+            query=preferences.query,
+            published__gte=timezone.now() - timezone.timedelta(days=7),
+        ).order_by("-score", "-published")[:12]
     studio = brand and page in tasks
-    jobs = brand.job_set.filter(kind=page).order_by("-pk")[:25] if studio else []
+    jobs = (
+        brand.job_set.filter(kind=page).defer("payload").order_by("-pk")[:25]
+        if studio
+        else []
+    )
 
     posts = brand.post_set.order_by("-pk") if brand else db.Post.objects.none()
     if brand and edit and page in ["campaigns", "content"]:
@@ -120,18 +165,27 @@ def panel(request, w, page):
             else None
         )
         form = forms.modelform_factory(
-            model, fields=["name"] if page == "campaigns" else ["text", "campaign"]
+            model,
+            fields=["name"] if page == "campaigns" else ["text", "campaign", "media"],
         )(data or None, instance=instance)
         if page == "content":
+            from django.db.models import Q
+
+            form.fields["media"].queryset = brand.job_set.filter(
+                Q(approved=True) | Q(pk=instance.media_id if instance else None),
+                state="Complete",
+                kind__in=["videos", "images"],
+            ).defer("payload")
             form.fields["campaign"].queryset = brand.campaign_set.all()
         else:
             rows = collection
 
     linked = all(
-        os.getenv(k) for k in ["LI_ID", "LI_SECRET", "LI_CALLBACK", "TOKEN_KEY"]
+        os.getenv(k)
+        for k in ["LI_ID", "LI_SECRET", "LI_CALLBACK", "TOKEN_KEY", "LI_VERSION"]
     )
 
-    live = os.getenv("LIVE_PUBLISH") == "yes" and os.getenv("LI_VERSION")
+    live = os.getenv("LIVE_PUBLISH") == "yes"
     if brand and page == "review":
         posts = posts.filter(status="Review")
     if brand and page == "calendar":
@@ -149,6 +203,7 @@ def panel(request, w, page):
         ]
         recent = posts[:6]
 
+    script = request.session.get(f"script{brand.pk}", "") if brand else ""
     portal = (
         owner and space.customer and os.getenv("STRIPE_KEY") and os.getenv("PUBLIC_URL")
     )
@@ -190,7 +245,141 @@ def panel(request, w, page):
             return HttpResponseBadRequest(
                 "Brand changed in another tab. Reload before saving."
             )
-        if action == "switch":
+        if (
+            action == "provider"
+            and owner
+            and data.get("provider") in ["OpenAI", "Groq"]
+            and os.getenv("TOKEN_KEY")
+        ):
+            raw = data.get("secret", "").strip()
+            if len(raw) < 15 or len(raw) > 512:
+                return HttpResponseBadRequest("Invalid key length")
+            db.ProviderKey.objects.update_or_create(
+                space=space,
+                defaults=dict(
+                    provider=data["provider"], encrypted=cipher().encrypt(raw.encode())
+                ),
+            )
+        elif action == "remove-key" and owner:
+            db.ProviderKey.objects.filter(space=space).delete()
+        elif (
+            action == "checkout"
+            and owner
+            and data.get("plan") in plans
+            and space.plan == "Free"
+        ):
+            import stripe
+
+            try:
+                return redirect(checkout(space, data["plan"]))
+            except stripe.StripeError:
+                messages.error(request, "Stripe could not start checkout.")
+        elif (
+            action == "network"
+            and owner
+            and brand
+            and data.get("network") in networks.configs
+            and networks.ready(data["network"])
+        ):
+            return networks.start(request, brand, data["network"])
+        elif action == "discover" and edit and brand:
+            import subprocess
+            from xml.etree.ElementTree import ParseError
+
+            import requests
+
+            from .discovery import prepare_review, search
+
+            query = data.get("query", "").strip()[:120] or brand.industry
+            db.Preferences.objects.update_or_create(
+                brand=brand,
+                defaults=dict(
+                    query=query,
+                    daily=bool(data.get("daily")),
+                    prepare=bool(data.get("prepare")),
+                ),
+            )
+            try:
+                count = search(brand, query)
+                if count and data.get("prepare"):
+                    if prepare_review(brand, query):
+                        messages.info(
+                            request,
+                            "A sourced reel and caption are ready. Review the headline and source before approving.",
+                        )
+                        return redirect(f"/{w}/review/")
+                    messages.info(
+                        request,
+                        "No unused headlines or daily render allowance remaining.",
+                    )
+                messages.info(
+                    request,
+                    f"{count} recent results searched."
+                    if count
+                    else "No recent coverage found. Try a broader niche.",
+                )
+            except (
+                requests.RequestException,
+                ValueError,
+                ParseError,
+                OSError,
+                subprocess.SubprocessError,
+            ):
+                messages.error(request, "News search unavailable. Retry later.")
+        elif action in ("topic", "write", "reel") and edit and brand and data.get("id"):
+            from .discovery import draft
+
+            topic = get_object_or_404(brand.opportunity_set, pk=data["id"])
+            if action == "write" and configured and used < capacity[1]:
+                j = brand.job_set.create(
+                    kind="content",
+                    prompt=f"Write a concise post in {brand.languages} for {brand.audience}. Use only this headline as evidence, attribute it and include the source URL. {topic.title} — {topic.publisher} {topic.url}",
+                )
+                return redirect(f"/{w}/content/")
+            if action == "reel":
+                request.session[f"script{brand.pk}"] = (
+                    topic.title[:190]
+                    + "\n"
+                    + topic.publisher[:80]
+                    + " • "
+                    + topic.published.date().isoformat()
+                    + "\nWhat is your take?"
+                )
+                return redirect(f"/{w}/videos/")
+            if action == "write":
+                messages.error(request, "Configure AI or check quota.")
+            else:
+                draft_post = brand.post_set.create(text=draft(topic))
+                draft_post.revision_set.create(text=draft_post.text)
+                return redirect(f"/{w}/content/?id={draft_post.pk}")
+        elif action == "render" and edit and brand and page in ("images", "videos"):
+            import subprocess
+
+            from .media import save
+            from .reels import render as create_card
+
+            script = data.get("script", "").strip()
+            if (
+                brand.job_set.filter(
+                    mime__in=["image/jpeg", "video/mp4"],
+                    created__gte=timezone.now() - timezone.timedelta(days=1),
+                ).count()
+                >= 10
+            ):
+                messages.error(request, "Daily limit of 10 branded renders reached.")
+            else:
+                try:
+                    movie = page == "videos"
+                    payload = create_card(brand.name, script, movie)
+                    j = db.Job(brand=brand, kind=page, prompt=script)
+                    save(j, payload, "mp4" if movie else "jpg")
+                    j.save()
+                except (ValueError, OSError, subprocess.SubprocessError):
+                    messages.error(
+                        request,
+                        "Could not render. Use up to six short scenes and avoid long URLs.",
+                    )
+        elif action == "switch":
             request.session[f"b{w}"] = get_object_or_404(
                 brands, pk=data.get("brand")
             ).pk
@@ -205,11 +394,18 @@ def panel(request, w, page):
             if page != "brands":
                 obj.brand = brand
                 if page == "content":
-                    if obj.status in ("Published", "Sending", "Check delivery"):
+                    if obj.status in (
+                        "Published",
+                        "Submitted",
+                        "Sending",
+                        "Check delivery",
+                    ):
                         raise PermissionDenied
                     obj.version += 1
                     obj.due = None
                     obj.account = None
+                    obj.approved_by = None
+                    obj.approved_version = None
                     obj.status = "Draft"
                 obj.save()
                 if page == "content":
@@ -241,13 +437,31 @@ def panel(request, w, page):
             if used >= capacity[1]:
                 messages.error(request, "Monthly generation limit reached.")
                 return redirect(request.path)
-            brand.job_set.create(kind=page, prompt=data.get("prompt", "")[:6000])
+            brand.job_set.create(
+                kind=page,
+                prompt=data.get("prompt", "")[:6000],
+                remote="script"
+                if page == "videos"
+                and (data.get("mode") != "cinematic" or provider == "Groq")
+                else "",
+            )
         elif action == "accept" and approve and studio:
             j = get_object_or_404(
                 brand.job_set, pk=data["id"], kind=page, state="Complete"
             )
             j.approved = True
             j.save()
+        elif action == "copy" and brand and edit and data.get("id"):
+            original = get_object_or_404(brand.post_set, pk=data["id"])
+            copy = brand.post_set.create(
+                text=original.text,
+                campaign=original.campaign,
+                media=original.media
+                if original.media_id and original.media.approved
+                else None,
+            )
+            copy.revision_set.create(text=copy.text)
+            return redirect(f"/{w}/content/?id={copy.pk}")
         elif action == "submit" and brand and edit:
             brand.post_set.filter(pk=data["id"], status="Draft").update(status="Review")
 
@@ -265,6 +479,12 @@ def panel(request, w, page):
 
             p = get_object_or_404(posts, pk=data["id"], version=data["version"])
             if action in ["Approve", "Reject"] and p.status == "Review":
+                p.approved_by = request.user if action == "Approve" else None
+                if p.media_id and action == "Approve":
+                    if p.media.brand_id != brand.pk:
+                        raise PermissionDenied
+                    p.media.approved = True
+                    p.media.save(update_fields=["approved"])
                 p.status = "Approved" if action == "Approve" else "Draft"
             elif action == "Schedule" and p.status == "Approved":
                 from django.utils.dateparse import parse_datetime
@@ -281,9 +501,15 @@ def panel(request, w, page):
                 ):
                     messages.error(request, "Choose a future UTC time.")
                     return redirect(request.path)
-                p.account = get_object_or_404(
-                    brand.account_set, pk=data["account"], expires__gt=timezone.now()
-                )
+                from .delivery import validate
+
+                if not owner or not p.approved_by_id or p.approved_version != p.version:
+                    raise PermissionDenied
+                p.account = get_object_or_404(brand.account_set, pk=data["account"])
+                problem = validate(p, p.account)
+                if problem:
+                    messages.error(request, problem)
+                    return redirect(request.path)
                 p.due = timezone.make_aware(due)
                 p.status = "Scheduled"
             elif action == "Cancel" and p.status in ["Scheduled", "Reconnect required"]:
@@ -292,6 +518,7 @@ def panel(request, w, page):
             else:
                 raise PermissionDenied
             p.version += 1
+            p.approved_version = p.version if p.approved_by_id else None
             p.save()
             action += f" post {p.pk}"
 
@@ -359,6 +586,10 @@ def download(request, pk):
     j = get_object_or_404(
         db.Job, pk=pk, brand__space__member__user=request.user, state="Complete"
     )
+    if j.payload:
+        from .runner import response
+
+        return response(j, "download" in request.GET)
     if not j.asset:
         raise PermissionDenied
     return FileResponse(j.asset.open(), as_attachment="download" in request.GET)

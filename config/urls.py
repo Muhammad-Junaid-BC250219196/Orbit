@@ -3,6 +3,7 @@ from django.contrib.auth.views import LoginView, LogoutView
 from django.urls import path
 from django_ratelimit.decorators import ratelimit
 
+from core import networks, runner
 from core import views as v
 from core.billing import webhook
 from core.linkedin import callback
@@ -26,3 +27,10 @@ urlpatterns.append(path("oauth/linkedin/", callback))
 
 urlpatterns.append(path("stripe/", webhook))
 urlpatterns.append(path("api/v1/health/", v.health))
+urlpatterns.append(path("oauth/<slug:key>/", networks.callback))
+urlpatterns += [
+    path("api/v1/cron/", runner.cron),
+    path("share/<str:signature>/", runner.share),
+    path("run/<int:w>/<int:pk>/", runner.process),
+    path("dispatch/<int:w>/", runner.dispatch),
+]
