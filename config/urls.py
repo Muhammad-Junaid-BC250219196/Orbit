@@ -1,5 +1,8 @@
+from pathlib import Path
+
 from django.contrib import admin
 from django.contrib.auth.views import LoginView, LogoutView
+from django.http import HttpResponse
 from django.urls import path
 from django_ratelimit.decorators import ratelimit
 
@@ -7,7 +10,15 @@ from core import connections, portal, runner, setup
 from core import views as v
 from core.billing import webhook
 
+signature = Path(__file__).with_name("tiktoki70HaqP4dZdvXEolDqf4OfIWEwMz323Q.txt")
+
+
+def tiktok_verification(request):
+    return HttpResponse(signature.read_bytes(), content_type="text/plain")
+
+
 urlpatterns = [
+    path(signature.name, tiktok_verification),
     path("admin/", admin.site.urls),
     path(
         "login/",
