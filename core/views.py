@@ -144,6 +144,7 @@ def panel(request, w, page):
         from .connections import cards
 
         channels = cards(request.user, space, brand)
+        sign_in_available = any(channel["ready"] for channel in channels)
         connected = brand.account_set.all() if brand else []
     provider = (
         db.ProviderKey.objects.filter(space=space)

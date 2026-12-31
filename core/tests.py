@@ -930,6 +930,10 @@ class DirectLogin(TestCase):
         self.client.force_login(user)
         path = f"/connect/{space.pk}/instagram/"
         with patch("core.networks.ready", return_value=False):
+            page = self.client.get(f"/{space.pk}/social/")
+            self.assertContains(page, "Social sign-in is not enabled yet.")
+            self.assertContains(page, 'disabled aria-describedby="status-', count=7)
+            self.assertNotContains(page, "name=direct")
             self.assertRedirects(
                 self.client.post(path, {"direct": 1}), f"/setup/{space.pk}/instagram/"
             )
@@ -949,7 +953,7 @@ class DirectLogin(TestCase):
             ),
         ):
             page = self.client.get(f"/{space.pk}/social/")
-            self.assertContains(page, "Connect Instagram")
+            self.assertContains(page, "name=direct value=1>Connect Instagram")
             target = urlsplit(self.client.post(path, {"direct": 1}).url)
             self.assertEqual(target.hostname, "www.facebook.com")
             state = parse_qs(target.query)["state"][0]
