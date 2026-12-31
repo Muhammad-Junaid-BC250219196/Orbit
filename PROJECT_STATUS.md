@@ -21,3 +21,5 @@ No production social account, payment or paid generation was exercised. Live QA 
 Personal branding update — 25 local tests passed including onboarding, persistent profile selection, isolated business accounts and drafts, and first-person writing instructions. Existing business records keep their original IDs.
 
 Social onboarding — platform cards, saved profile URLs, owner-bound links, account preview and optional context. OAuth confirmation tested with fixtures. Real authorizations still require developer app credentials.
+
+Connect form CSRF fix — reproduced a null Origin in Chromium. Same-origin policy keeps external referrers private while supporting same-site form verification. All 29 tests passed, including rejection of missing tokens and invalid origins on seven platforms.

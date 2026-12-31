@@ -682,3 +682,47 @@ class Flow(TestCase):
             self.assertIn("My public bio", a.brand.knowledge)
             self.assertEqual(self.client.get(link).status_code, 404)
             self.assertFalse(d.Post.objects.exists())
+
+    def test_connect_browser_csrf(self):
+        from unittest.mock import patch
+
+        from django.test import Client, override_settings
+
+        browser = Client(enforce_csrf_checks=True)
+        browser.force_login(self.u)
+        host = "orbit-solutions-sigma.vercel.app"
+        origin = "https://" + host
+        with (
+            override_settings(ALLOWED_HOSTS=[host]),
+            patch("core.networks.ready", return_value=False),
+        ):
+            from .connections import platforms
+
+            for key, (_, domain, example, _, _) in platforms.items():
+                path = f"/connect/{self.s.pk}/{key}/"
+                page = browser.get(path, secure=True, HTTP_HOST=host)
+                self.assertContains(page, 'name="referrer" content="same-origin"')
+                data = {"url": domain + "/" + example}
+                headers = dict(secure=True, HTTP_HOST=host, HTTP_ORIGIN=origin)
+                self.assertEqual(browser.post(path, data, **headers).status_code, 403)
+                data["csrfmiddlewaretoken"] = browser.cookies["csrftoken"].value
+                self.assertEqual(
+                    browser.post(
+                        path, data, secure=True, HTTP_HOST=host, HTTP_ORIGIN="null"
+                    ).status_code,
+                    403,
+                )
+                self.assertEqual(
+                    browser.post(
+                        path,
+                        data,
+                        secure=True,
+                        HTTP_HOST=host,
+                        HTTP_ORIGIN="https://example.org",
+                    ).status_code,
+                    403,
+                )
+                headers["HTTP_REFERER"] = origin + path
+                result = browser.post(path, data, **headers)
+                self.assertEqual(result.status_code, 302)
+                self.assertTrue(result.url.startswith("/authorize/"))
