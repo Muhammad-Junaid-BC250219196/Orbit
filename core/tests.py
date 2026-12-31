@@ -286,3 +286,24 @@ class Flow(TestCase):
             ).status_code,
             403,
         )
+
+    def test_vercel_https(self):
+        from django.test import override_settings
+
+        host = "orbit-solutions-sigma.vercel.app"
+        with override_settings(
+            ALLOWED_HOSTS=[host],
+            SECURE_SSL_REDIRECT=True,
+            SECURE_PROXY_SSL_HEADER=("HTTP_X_FORWARDED_PROTO", "https"),
+        ):
+            headers = dict(HTTP_HOST=host, HTTP_X_FORWARDED_PROTO="https")
+            self.assertEqual(self.client.get("/login/", **headers).status_code, 200)
+            self.assertEqual(
+                self.client.get("/api/v1/health/", **headers).status_code, 200
+            )
+            self.assertEqual(
+                self.client.get(
+                    "/login/", HTTP_HOST="untrusted.example", secure=True
+                ).status_code,
+                400,
+            )

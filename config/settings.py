@@ -113,7 +113,7 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
-STATIC_URL = "static/"
+STATIC_URL = "/static/"
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
@@ -121,7 +121,8 @@ STATIC_URL = "static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 
-DEBUG = os.getenv("LOCAL") == "1"
+ON_VERCEL = os.getenv("VERCEL") == "1" or bool(os.getenv("VERCEL_ENV"))
+DEBUG = not ON_VERCEL and os.getenv("LOCAL") == "1"
 SECRET_KEY = os.getenv("SECRET_KEY") or ("development-only" if DEBUG else "")
 ALLOWED_HOSTS = os.getenv("HOSTS", "localhost,127.0.0.1,testserver").split(",")
 INSTALLED_APPS.append("core")
@@ -135,4 +136,25 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_ROOT = BASE_DIR / "private"
 SECURE_HSTS_INCLUDE_SUBDOMAINS = os.getenv("HSTS_SUBDOMAINS") == "yes"
 SECURE_HSTS_PRELOAD = os.getenv("HSTS_PRELOAD") == "yes"
-LOCAL_SIGNUP=DEBUG
+LOCAL_SIGNUP = DEBUG
+
+if ON_VERCEL:
+    SECRET_KEY = SECRET_KEY or os.getenv("DJANGO_SECRET_KEY", "")
+    ALLOWED_HOSTS = ["orbit-solutions-sigma.vercel.app"]
+    for variable in (
+        "VERCEL_URL",
+        "VERCEL_BRANCH_URL",
+        "VERCEL_PROJECT_PRODUCTION_URL",
+        "HOSTS",
+    ):
+        for host in os.getenv(variable, "").split(","):
+            host = host.strip().lower()
+            if host and host != "*" and not host.startswith(".") and "/" not in host:
+                ALLOWED_HOSTS.append(host)
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    database_url = os.getenv("DATABASE_URL") or os.getenv("POSTGRES_URL")
+    if database_url:
+        DATABASES["default"] = dj_database_url.parse(database_url, conn_max_age=0)
+        DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True
+    else:
+        DATABASES["default"] = {"ENGINE": "django.db.backends.dummy"}

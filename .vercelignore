@@ -1,0 +1,8 @@
+.venv/
+.env*
+*.sqlite3
+private/
+staticfiles/
+config/cloud_preview.py
+**/__pycache__/
+.*cache/
