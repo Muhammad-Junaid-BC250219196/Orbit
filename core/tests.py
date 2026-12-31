@@ -776,6 +776,8 @@ class Flow(TestCase):
         self.client.post(self.url("review"), dict(action="Approve", id=p.pk, version=0))
         calendar = self.client.get(self.url("calendar"))
         self.assertContains(calendar, "Copy caption")
+        self.assertContains(calendar, "Share to app")
+        self.assertContains(calendar, "https://www.tiktok.com/upload")
         self.assertContains(calendar, "https://facebook.com/profile.php?id=12345")
         p.refresh_from_db()
         self.assertEqual(p.status, "Approved")
@@ -931,8 +933,9 @@ class DirectLogin(TestCase):
         path = f"/connect/{space.pk}/instagram/"
         with patch("core.networks.ready", return_value=False):
             page = self.client.get(f"/{space.pk}/social/")
-            self.assertContains(page, "Social sign-in is not enabled yet.")
-            self.assertContains(page, 'disabled aria-describedby="status-', count=7)
+            self.assertContains(page, "Direct account linking is unavailable.")
+            self.assertContains(page, "draft →", count=7)
+            self.assertNotContains(page, 'disabled aria-describedby="status-')
             self.assertNotContains(page, "name=direct")
             self.assertRedirects(
                 self.client.post(path, {"direct": 1}), f"/setup/{space.pk}/instagram/"

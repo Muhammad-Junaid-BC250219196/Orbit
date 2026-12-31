@@ -1,7 +1,12 @@
 <div class="linked"><h3>Share manually</h3>
-<p>Copy your approved caption, download the attachment if needed, then publish in the app. Orbit won’t mark this as published.</p>
+<p>Choose an app on your device or copy the caption and open a network below. Check the correct account and media before posting. Orbit cannot confirm manual publication.</p>
 <textarea aria-label="Approved caption" readonly id="caption-{{p.pk}}" hidden>{{p.text}}</textarea>
+<button type="button" hidden data-share="{{p.pk}}" {% if p.media_id %}data-media="/media/{{p.media_id}}/?download"{% endif %}>Share to app</button>
+<span role="status" id="share-result-{{p.pk}}"></span>
 <button type="button" onclick="const box=document.getElementById('caption-{{p.pk}}');const fallback=()=>{box.hidden=false;box.select();this.textContent='Select and copy'};if(navigator.clipboard){navigator.clipboard.writeText(box.value).then(()=>this.textContent='Copied').catch(fallback)}else{fallback()}">Copy caption</button>
 {% if p.media_id %}<a class="btn" href="/media/{{p.media_id}}/?download">Download media</a>{% endif %}
+<p>{% for key,name,site in sharing_sites %}
+<a class="btn quiet" target="_blank" rel="noopener noreferrer" href="{% if key == 'x' %}https://twitter.com/intent/tweet{% elif key == 'youtube' %}https://www.youtube.com/upload{% elif key == 'tiktok' %}https://www.tiktok.com/upload{% elif key == 'linkedin' %}https://www.linkedin.com/feed/{% else %}{{site}}{% endif %}">{{name}} ↗</a>
+{% endfor %}</p>
 {% for name,url in manual_links %}<p><a href="{{url}}" target="_blank" rel="noopener noreferrer">Open {{name}} profile ↗</a></p>{% endfor %}
 </div>

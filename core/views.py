@@ -218,6 +218,9 @@ def panel(request, w, page):
         if owner:
             from .connections import platforms
 
+            sharing_sites = [
+                (key, v[0], "https://" + v[1] + "/") for key, v in platforms.items()
+            ]
             manual_links = [
                 (platforms[row.platform][0], row.url)
                 for row in brand.connectionrequest_set.filter(

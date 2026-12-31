@@ -6,13 +6,8 @@
 <a class=btn href="/{{w}}/content/">Create a post</a> <a href="/{{w}}/research/">Find topics</a></section>{% endif %}
 {% if owner %}
 <h2>Choose a network</h2>
-{% if sign_in_available %}
-<p>Choose an available network to sign in and approve access. Connecting does not publish anything.</p>
-{% else %}
-<section role="status"><b>Social sign-in is not enabled yet.</b>
-<p>Orbit needs to enable these connections for everyone. You don’t need to change your account or create a developer app.</p>
-<p>You can still prepare a draft, review it and share it yourself.</p></section>
-{% endif %}
+<p>Prepare a draft, approve it, then share from your <a href="/{{w}}/calendar/">content calendar</a>. You choose when to publish.</p>
+{% if not sign_in_available %}<p>Direct account linking is unavailable. Opening a network lets you sign in there and share manually.</p>{% endif %}
 <div class="channels socialgrid">{% for c in channels %}<section>
 <img src="/static/site/{{c.key}}.svg" width="34" height="34" alt="" style="background:white;padding:5px;border-radius:9px">
 <h3>{{c.name}}</h3>
@@ -22,9 +17,8 @@
 <input type=hidden name=profile value="{{brand.pk}}">
 <button class=btn name=direct value=1>Connect {{c.name}} →</button></form>
 {% else %}
-<button class="btn" type="button" disabled aria-describedby="status-{{c.key}}">Connect {{c.name}}</button>
-<small id="status-{{c.key}}">Sign-in unavailable · Manual sharing only</small>
-<a class="setupguide" href="/setup/{{w}}/{{c.key}}/{% if request.user.is_staff %}#draft{% endif %}">Prepare a draft →</a>
+<small>Manual sharing</small>
+<a class="btn" href="/setup/{{w}}/{{c.key}}/{% if request.user.is_staff %}#draft{% endif %}">Prepare {{c.name}} draft →</a>
 {% endif %}
 {% if c.pending %}<a href="{{c.pending.url}}" target="_blank" rel="noopener noreferrer">Open saved profile ↗</a>{% elif not c.ready %}<a href="{{c.site}}" target="_blank" rel="noopener noreferrer">Open {{c.name}} ↗</a>{% endif %}
 {% if not c.ready or c.key == "facebook" or c.pending %}<a href="/connect/{{w}}/{{c.key}}/">{% if c.pending %}Edit saved link{% else %}Save a profile link (optional){% endif %}</a>{% endif %}
