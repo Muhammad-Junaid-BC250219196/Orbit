@@ -1,9 +1,58 @@
 (()=>{
   const form=document.querySelector('#motion'), voice=form.elements.voice;
-  const status=document.querySelector('#motion-status'),button=form.querySelector('button');
+  const status=document.querySelector('#motion-status'),button=form.querySelector('button[type=submit]');
+  const listen=document.querySelector('#listen'), player=document.querySelector('#listen-player');
+  const neural=()=>['af_heart','am_michael'].includes(voice?.value);
+  let worker, saved, previewURL;
+  function busy(on){
+    button.disabled=on;
+    if(voice){listen.disabled=on; voice.disabled=on;}
+    form.elements.script.readOnly=on;
+  }
+  async function narrate(){
+    const lines=form.elements.script.value.split('\n').map(x=>x.trim()).filter(Boolean);
+    if(!lines.length || lines.length>6 || lines.some(x=>x.length>200))
+      throw Error('Enter 1–6 lines of up to 200 characters each.');
+    const key=JSON.stringify([voice.value,lines]);
+    if(saved?.key===key) return saved.file;
+    status.textContent='Starting on-device narration…';
+    worker ||= new Worker('/static/voice/worker.js',{type:'module'});
+    const samples=await new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>{worker.terminate(); worker=null; reject(Error('Voice generation timed out. Try fewer scenes or use a recording.'));}, 240000);
+      worker.onerror=()=>{clearTimeout(timer);worker.terminate(); worker=null; reject(Error('Voice engine unavailable. Try a recording.'));};
+      worker.onmessage=({data})=>{
+        if(!data.status) clearTimeout(timer);
+        if(data.status) status.textContent=data.status;
+        else if(data.error) reject(Error(data.error));
+        else resolve(data.samples);
+      };
+      worker.postMessage({lines,voice:voice.value});
+    });
+    const ctx=new OfflineAudioContext(1,Math.round(samples.length*22050/24000),22050);
+    const source=ctx.createBufferSource();
+    source.buffer=ctx.createBuffer(1,samples.length,24000);
+    source.buffer.copyToChannel(samples,0);source.connect(ctx.destination);source.start();
+    const file=encode(await ctx.startRendering());
+    saved={key,file};return file;
+  }
   if(voice){
-    const update=()=>document.querySelector('#audio-choice').hidden=voice.value!=='custom';
-    voice.onchange=update; update();
+    const update=()=>{
+      document.querySelector('#audio-choice').hidden=voice.value!=='custom';
+      document.querySelector('#neural-controls').hidden=!neural();
+      player.pause();player.hidden=true;
+    };
+    voice.onchange=update; form.elements.script.oninput=update; update();
+    listen.onclick=async()=>{
+      busy(true);
+      try{
+        const file=await narrate();
+        if(previewURL) URL.revokeObjectURL(previewURL);
+        player.src=previewURL=URL.createObjectURL(file);player.hidden=false;
+        status.textContent='Voice ready. Render to include graphics and transition sounds.';
+        await player.play().catch(()=>{});
+      }catch(err){status.textContent=err.message;}
+      finally{busy(false);}
+    };
   }
   async function wav(file) {
     if(!file || file.size>20000000) throw Error('Choose a recording under 20 MB.');
@@ -11,6 +60,9 @@
     const audio=await ctx.decodeAudioData(await file.arrayBuffer());
     const scenes=form.elements.script.value.split('\n').filter(s=>s.trim()).length;
     if(audio.duration>45 || audio.duration<scenes*1.5) throw Error('Use at least 1.5 seconds per scene and at most 45 seconds total.');
+    return encode(audio);
+  }
+  function encode(audio){
     const buffer=new ArrayBuffer(44+audio.length*2), view=new DataView(buffer);
     const tag=(n,s)=>[...s].forEach((c,i)=>view.setUint8(n+i,c.charCodeAt(0)));
     const short=(n,x)=>view.setInt16(n,x,true),long=(n,x)=>view.setUint32(n,x,true);
@@ -21,15 +73,18 @@
     return new File([buffer],'speech.wav',{type:'audio/wav'});
   }
   form.addEventListener('submit',async e=>{
-    e.preventDefault();button.disabled=true;form.style.opacity='1';
+    e.preventDefault();busy(true);form.style.opacity='1';
     status.textContent='Rendering… Keep this page open.';
     try {
-      if(voice?.value==='custom'){
+      if(neural() || voice?.value==='custom'){
         const track=document.querySelector('#track'), data=new DataTransfer();
-        data.items.add(await wav(track.files[0]));
+        data.items.add(neural()?await narrate():await wav(track.files[0]));
         track.files=data.files;track.name='recording';
       }
+      busy(false);
+      if(neural()) voice.value='custom';
+      button.disabled=true;
       HTMLFormElement.prototype.submit.call(form);
-    }catch(error){status.textContent=error.message;button.disabled=false;}
+    }catch(error){status.textContent=error.message;busy(false);}
   });
 })();
