@@ -24,3 +24,4 @@ urllib3==2.8.1
 defusedxml==0.7.1
 imageio-ffmpeg==0.8.2
 pillow==13.0.0
+espeakng-loader==0.2.4

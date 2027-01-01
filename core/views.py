@@ -80,6 +80,7 @@ def panel(request, w, page):
     owner = role == "Owner"
     edit = role in ["Owner", "Editor"]
     approve = role in ["Owner", "Reviewer"]
+    looks = [("aurora", "Aurora"), ("paper", "Ember"), ("tide", "Tide")]
     title = nav.get(page)
     if not title:
         raise PermissionDenied
@@ -404,14 +405,23 @@ def panel(request, w, page):
             else:
                 try:
                     movie = page == "videos"
-                    payload = create_card(brand.name, script, movie)
+                    payload = create_card(
+                        brand.name,
+                        script,
+                        movie,
+                        style=data.get("style", "aurora"),
+                        voice=data.get("voice", "en-us"),
+                        effects=data.get("effects") != "off",
+                        shape=data.get("shape", "portrait"),
+                        recording=request.FILES.get("recording"),
+                    )
                     j = db.Job(brand=brand, kind=page, prompt=script)
                     save(j, payload, "mp4" if movie else "jpg")
                     j.save()
                 except (ValueError, OSError, subprocess.SubprocessError):
                     messages.error(
                         request,
-                        "Could not render. Use up to six short scenes and avoid long URLs.",
+                        "Render failed. Try shorter captions, up to six scenes and under 60 seconds of speech. For a recording use 1.5 seconds per scene minimum and 45 seconds total maximum.",
                     )
         elif action == "switch":
             member.active_profile = get_object_or_404(brands, pk=data.get("brand"))

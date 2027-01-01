@@ -318,6 +318,7 @@ class Flow(TestCase):
         )
         j = d.Job.objects.get()
         self.assertIn(b"ftyp", bytes(j.payload)[:20])
+        self.assertIn(b"mp4a", bytes(j.payload))
         self.assertEqual(self.client.get(f"/media/{j.pk}/").status_code, 200)
         self.client.post(
             self.url("content"), dict(action="save", text="unapproved", media=j.pk)
@@ -499,9 +500,7 @@ class Flow(TestCase):
         b = d.Brand.objects.get()
         self.assertTrue(b.personal)
         self.assertEqual(b.products, "")
-        self.assertContains(
-            self.client.get(self.url("social")), "Choose a network"
-        )
+        self.assertContains(self.client.get(self.url("social")), "Choose a network")
         self.client.post(
             self.url("content"), dict(action="save", text="My design tips")
         )
@@ -968,3 +967,45 @@ class DirectLogin(TestCase):
             self.client.post(confirm, {"choice": "0"})
             self.assertTrue(d.Account.objects.get().brand.personal)
             self.assertFalse(d.Post.objects.exists())
+
+
+class CreativeStudio(TestCase):
+    def test_formats(self):
+        from io import BytesIO
+
+        from PIL import Image
+
+        from .reels import render
+
+        for style, shape, h in [
+            ("tide", "square", 1080),
+            ("paper", "portrait", 1350),
+            ("aurora", "story", 1920),
+        ]:
+            data = render("Studio", "Design for one reader.", False, style, shape=shape)
+            self.assertEqual(Image.open(BytesIO(data)).size, (1080, h))
+
+    def test_recording(self):
+        import tempfile
+        import wave
+        from io import BytesIO
+        from pathlib import Path
+
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        from .reels import soundtrack
+
+        buf = BytesIO()
+        with wave.open(buf, "wb") as out:
+            out.setparams((1, 2, 22050, 0, "NONE", ""))
+            out.writeframes(b"\0\0" * 44100)
+        with tempfile.TemporaryDirectory() as tmp:
+            frames = soundtrack(
+                Path(tmp),
+                ["My voice"],
+                "custom",
+                True,
+                SimpleUploadedFile("a.wav", buf.getvalue()),
+            )
+            self.assertEqual(frames, [48])
+            self.assertTrue(any((Path(tmp) / "mix.raw").read_bytes()))

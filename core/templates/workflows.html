@@ -14,12 +14,23 @@
 <h2><a href="{{item.url}}" rel=noreferrer target="_blank">{{item.title}}</a></h2>{{item.reason}}
 {% if edit %}<form method=post>{% csrf_token %}<input type=hidden name=id value="{{item.pk}}"><button name=action value=topic>Draft with source</button><button name=action value=reel>Make a reel</button>{% if configured %}<button name=action value=write>Queue AI caption</button>{% endif %}</form>{% endif %}</section>{% endfor %}{% endif %}
 {% if brand and edit and page == "videos" or brand and edit and page == "images" %}
-<section><h2>{% if page == 'videos' %}Create a vertical reel{% else %}Design a story card{% endif %}</h2>
-<form method=post>{% csrf_token %}<input type=hidden name=active_brand value="{{brand.pk}}">
-<label>{% if page == "videos" %}One scene per line · 4 seconds per scene · up to 6 scenes · silent MP4{% else %}Branded JPEG · 720 × 1280{% endif %}
+<section><h2>{% if page == 'videos' %}Motion studio{% else %}Design a post{% endif %}</h2>
+<p>Local rendering · No paid API required</p>
+<form id="motion" method="post" enctype="multipart/form-data">{% csrf_token %}<input type=hidden name=active_brand value="{{brand.pk}}">
+<div class="looks">{% for key,label in looks %}<label><img src="/static/site/{{key}}.jpg" alt=""><input type="radio" name="style" value="{{key}}" {% if forloop.first %}checked{% endif %}> {{label}}</label>{% endfor %}</div>
+{% if page == "videos" %}
+<label>Voice-over<select id="voice" name="voice"><option value="en-us">English US · synthetic</option><option value="en-gb">English UK · synthetic</option><option value="custom">My recording · any language</option><option value="off">No narration</option></select></label>
+<div id="audio-choice" hidden><label>Upload an audio file<input id="track" type="file" accept="audio/*"></label><small>Up to 45 seconds. Scenes divide the recording equally. Allow at least 1.5 seconds per scene.</small></div>
+<label>Transition sounds<select name="effects"><option value="on">Soft impact and sweep</option><option value="off">Off</option></select></label>
+{% else %}
+<label>Format<select name="shape"><option value="portrait">Portrait · 1080 × 1350</option><option value="square">Square · 1080 × 1080</option><option value="story">Story · 1080 × 1920</option></select></label>
+{% endif %}
+<label>{% if page == "videos" %}Script · one scene per line · 1–6 scenes · MP4{% else %}Headline{% endif %}
 <textarea required name=script maxlength="{% if page == 'videos' %}1205{% else %}200{% endif %}" placeholder="Add your headline here">{% if page == 'videos' %}{{script}}{% endif %}</textarea></label>
-<p>Use Latin characters, up to 200 per scene. Review the preview before approval.</p>
-<button name=action value=render>Render without AI</button></form></section>{% endif %}
+<p>Use Latin characters, up to 200 per scene. Keep sentences short and check the preview before approval.</p>
+<input type=hidden name=action value=render>
+<button>Render {% if page == 'videos' %}reel{% else %}post{% endif %}</button><span role="status" id="motion-status"></span></form>
+<script defer src="/static/motion.js"></script></section>{% endif %}
 {% if page == 'providers' and owner %}<section><h2>Workspace AI key</h2>
 <p>Keys are encrypted. Workspace editors can run requests billed to the selected account. Groq supports writing and headline research. OpenAI also supports web search and image generation. Video API access depends on the provider.</p>
 <form method=post>{% csrf_token %}<label>Service<select name=provider><option>Groq</option><option>OpenAI</option></select></label>
