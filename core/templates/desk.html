@@ -7,9 +7,10 @@
 {% for c in channels %}
 <section style="padding:14px;margin:10px 0">
 <img src="/static/site/{{c.key}}.svg" width="22" height="22" alt="" style="vertical-align:middle"> <strong style="font-size:18px">{{c.name}}</strong>
-<a style="float:right" href="{{c.site}}" target="_blank" rel="noopener noreferrer">Open &amp; sign in ↗</a>
+<a style="float:right" href="{{c.site}}" target="_blank" rel="noopener noreferrer">{% if c.sandbox %}Open TikTok{% else %}Open &amp; sign in{% endif %} ↗</a>
+{% if c.sandbox %}<small>TikTok sandbox linked · Finish publishing in your TikTok inbox</small> <a class=btn href="/{{w}}/review/">Review drafts →</a>{% if not c.ready %}<a href="/tiktok-test/">Reconnect TikTok test account</a>{% endif %}{% endif %}
 {% if c.ready %}<form method=post action="/connect/{{w}}/{{c.key}}/">{% csrf_token %}<input type=hidden name=profile value="{{brand.pk}}"><button name=direct value=1>Authorize Orbit</button></form>
-{% else %}<small style="display:block">Manual sharing · Orbit has no posting access</small>{% endif %}
+{% elif not c.sandbox %}<small style="display:block">Manual sharing · Orbit has no posting access</small>{% endif %}
 {% if c.pending %}<a href="{{c.pending.url}}" target="_blank" rel="noopener noreferrer">Open saved profile ↗</a>{% endif %}
 </section>
 {% endfor %}

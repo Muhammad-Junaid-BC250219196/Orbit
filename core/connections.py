@@ -150,6 +150,7 @@ def cards(user, space, brand):
             hint=v[3],
             pending=saved.get(k),
             ready=networks.ready(k),
+            sandbox=bool(k == "tiktok" and brand and brand.account_set.filter(platform=k, destination__startswith="sandbox-").exists()),
         )
         for k, v in platforms.items()
     ]

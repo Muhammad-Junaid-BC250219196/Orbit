@@ -1,6 +1,6 @@
 {% if page == "social" %}
 {% if connected %}<section><h2>Connected accounts</h2>
-{% for a in connected %}<div class=linked><b>{{a}}</b> · {% now "U" as nowstamp %}{% if a.expires|date:"U" <= nowstamp %}Authorization expired{% else %}Expires {{a.expires|date:"M j, Y"}}{% endif %}
+{% for a in connected %}<div class=linked><b>{{a}}</b> · {% now "U" as nowstamp %}{% if a.expires|date:"U" <= nowstamp %}{% if a.refresh %}Access token expired · Refresh required{% else %}Authorization expired{% endif %}{% else %}Access token expires {{a.expires|date:"M j, Y"}}{% endif %}
 {% if a.bio %}<details><summary>Profile bio</summary>{{a.bio}}</details>{% endif %}
 {% if owner %}<form method=post>{% csrf_token %}<input type=hidden name=active_brand value="{{brand.pk}}"><input type=hidden name=id value="{{a.pk}}"><button class=quiet name=action value=disconnect>Disconnect</button></form>{% endif %}</div>{% endfor %}
 <a class=btn href="/{{w}}/content/">Create a post</a> <a href="/{{w}}/research/">Find topics</a></section>{% endif %}
@@ -12,17 +12,20 @@
 <div class="channels socialgrid">{% for c in channels %}<section>
 <img src="/static/site/{{c.key}}.svg" width="34" height="34" alt="" style="background:white;padding:5px;border-radius:9px">
 <h3>{{c.name}}</h3>
+{% if c.sandbox %}<small>TikTok sandbox linked · Finish publishing in your TikTok inbox</small> <a class=btn href="/{{w}}/review/">Review drafts →</a>{% if not c.ready %}<a href="/tiktok-test/">Reconnect TikTok test account</a>{% endif %}{% endif %}
 {% if c.ready %}
 <small>{{c.hint}}</small>
 <form method="post" action="/connect/{{w}}/{{c.key}}/" style="margin-top:auto;width:100%">{% csrf_token %}
 <input type=hidden name=profile value="{{brand.pk}}">
 <button class=btn name=direct value=1>Connect {{c.name}} →</button></form>
-{% else %}
+{% elif not c.sandbox %}
 <small>Manual sharing</small>
 <a class="btn" href="/setup/{{w}}/{{c.key}}/{% if request.user.is_staff %}#draft{% endif %}">Prepare {{c.name}} draft →</a>
 {% endif %}
+{% if not c.sandbox %}
 {% if c.pending %}<a href="{{c.pending.url}}" target="_blank" rel="noopener noreferrer">Open saved profile ↗</a>{% elif not c.ready %}<a href="{{c.site}}" target="_blank" rel="noopener noreferrer">Open {{c.name}} ↗</a>{% endif %}
 {% if not c.ready or c.key == "facebook" or c.pending %}<a href="/connect/{{w}}/{{c.key}}/">{% if c.pending %}Edit saved link{% else %}Save a profile link (optional){% endif %}</a>{% endif %}
+{% endif %}
 {% if request.user.is_staff %}<a href="/setup/{{w}}/{{c.key}}/#admin">Platform settings</a>{% endif %}
 </section>{% endfor %}</div>
 {% else %}<p>Ask your workspace owner to connect an account.</p>{% endif %}
