@@ -1009,3 +1009,35 @@ class CreativeStudio(TestCase):
             )
             self.assertEqual(frames, [48])
             self.assertTrue(any((Path(tmp) / "mix.raw").read_bytes()))
+
+
+class IntegrationSettings(TestCase):
+    def test_only_site_admin_can_enable_network(self):
+        from unittest.mock import patch
+
+        from cryptography.fernet import Fernet
+
+        from .networks import ready
+
+        user = d.User.objects.create_user("owner", is_staff=True)
+        self.client.force_login(user)
+        data = dict(provider="META", client="fixture", secret="test-only-secret")
+        self.assertEqual(self.client.post("/integrations/", data).status_code, 403)
+        user.is_superuser = True
+        user.save()
+        with patch.dict(
+            "os.environ",
+            TOKEN_KEY=Fernet.generate_key().decode(),
+            PUBLIC_URL="https://testserver",
+            META_ID="",
+            META_SECRET="",
+        ):
+            page = self.client.post("/integrations/", data, follow=True)
+            self.assertNotContains(page, data["secret"])
+            self.assertNotIn(
+                data["secret"].encode(), bytes(d.SocialClient.objects.get().credentials)
+            )
+            self.assertTrue(ready("instagram"))
+            self.assertTrue(ready("facebook"))
+            self.client.post("/integrations/", dict(provider="META", remove="yes"))
+            self.assertFalse(ready("facebook"))

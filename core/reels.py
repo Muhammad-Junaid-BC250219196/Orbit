@@ -3,6 +3,7 @@
 import io
 import json
 import math
+import os
 import random
 import subprocess
 import sys
@@ -206,6 +207,12 @@ def soundtrack(tmp, lines, voice, effects, recording):
         subprocess.run(
             [sys.executable, str(Path(__file__).with_name("speech.py").resolve())],
             cwd=tmp,
+            env={
+                **os.environ,
+                "PYTHONPATH": os.pathsep.join(
+                    os.path.abspath(p) for p in sys.path if p
+                ),
+            },
             input=json.dumps([voice, lines]).encode(),
             check=True,
             timeout=15,

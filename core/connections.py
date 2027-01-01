@@ -512,3 +512,30 @@ def save_connection(request, nonce):
     if request.POST.get("start") and created:
         return b, account.platform
     return redirect(f"/{space.pk}/social/")
+
+
+@login_required
+@never_cache
+def desk(request, w):
+    """Compact Orbit window next to an official browser tab. No access to its session."""
+    space = get_object_or_404(Workspace, pk=w)
+    brand = active(request, space)
+    channels = cards(request.user, space, brand)
+    approved: list = []
+    if brand:
+        from django.db.models import F
+
+        approved = list(
+            brand.post_set.filter(
+                status="Approved",
+                approved_by__isnull=False,
+                approved_version=F("version"),
+            ).order_by("-pk")[:12]
+        )
+    return render(
+        request,
+        "desk.html",
+        dict(
+            title="Browser desk", w=w, brand=brand, channels=channels, approved=approved
+        ),
+    )

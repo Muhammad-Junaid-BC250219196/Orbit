@@ -191,3 +191,10 @@ class ConnectionRequest(m.Model):
     url = m.URLField(max_length=500)
     nonce = m.CharField(max_length=64, unique=True)
     created = m.DateTimeField(auto_now=True)
+
+
+class SocialClient(m.Model):
+    """Site-wide OAuth app configuration, managed by Orbit superusers only."""
+
+    prefix = m.CharField(max_length=16, primary_key=True)
+    credentials = m.BinaryField()

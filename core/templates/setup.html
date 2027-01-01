@@ -32,6 +32,7 @@
 </section>
 <details class=adminsteps id=admin {% if checked and not ready %}open{% endif %}>
 <summary>Manage Orbit? Complete developer setup</summary>
+{% if request.user.is_superuser %}<a class="btn" href="/integrations/">Manage credentials in Orbit</a>{% endif %}
 <p>Only the person running the Orbit website does this once. A developer account lets Orbit request permission from users. Keep this guide open while you work in the other tab.</p>
 <ol>
 <li><b>Open {{provider}} and find your app</b><p>{{create}}</p>

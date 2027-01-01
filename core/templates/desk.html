@@ -1,0 +1,21 @@
+{% include "head.html" %}
+<main class="auth linkflow">
+{% include "logo.html" %}
+<a href="/{{w}}/social/">← Social accounts</a>
+<h1>Browser desk</h1>
+<p>{{brand.name}} · Keep this window beside your network. Sign in on the official site. Your password and login session stay there.</p>
+{% for c in channels %}
+<section style="padding:14px;margin:10px 0">
+<img src="/static/site/{{c.key}}.svg" width="22" height="22" alt="" style="vertical-align:middle"> <strong style="font-size:18px">{{c.name}}</strong>
+<a style="float:right" href="{{c.site}}" target="_blank" rel="noopener noreferrer">Open &amp; sign in ↗</a>
+{% if c.ready %}<form method=post action="/connect/{{w}}/{{c.key}}/">{% csrf_token %}<input type=hidden name=profile value="{{brand.pk}}"><button name=direct value=1>Authorize Orbit</button></form>
+{% else %}<small style="display:block">Manual sharing · Orbit has no posting access</small>{% endif %}
+{% if c.pending %}<a href="{{c.pending.url}}" target="_blank" rel="noopener noreferrer">Open saved profile ↗</a>{% endif %}
+</section>
+{% endfor %}
+<h2>Approved posts</h2>
+<a href="">Refresh approvals</a> · <a href="/{{w}}/calendar/">Calendar</a>
+{% for p in approved %}<section>{{p.text|linebreaks}}{% include "manual.html" %}</section>
+{% empty %}<p>Your approved posts will appear here. <a href="/{{w}}/review/">Review drafts →</a></p>{% endfor %}
+</main>
+<script src="/static/share.js" defer></script>

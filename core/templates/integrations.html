@@ -1,0 +1,19 @@
+{% include "head.html" %}
+<main class="setup">{% include "logo.html" %}
+<a href="/connect/">← Social accounts</a>
+<h1>Network connections</h1>
+<p>Site administrator only · Changes affect every workspace. Register Orbit once on each network, add the return addresses and request the permissions shown. Check platform access and costs before enabling a service.</p>
+{% for message in messages %}<p role="alert">{{message}}</p>{% endfor %}
+{% for row in rows %}<section>
+<h2>{{row.name}}</h2><p>{% if row.configured %}Configured · Test sign-in to verify permissions{% else %}Waiting for credentials{% endif %}</p>
+<details><summary>Manage connection</summary>
+<p><a class="btn" href="{{row.console}}" target="_blank" rel="noopener noreferrer">Open developer console ↗</a></p>
+{% for url in row.addresses %}<label>Return address<input readonly onclick="this.select()" value="{{url}}"></label>{% endfor %}
+{% for scope in row.scopes %}<p style="overflow-wrap:anywhere">{{scope}}</p>{% endfor %}
+<form method="post" autocomplete="off">{% csrf_token %}<input type="hidden" name="provider" value="{{row.prefix}}">
+<label>App ID or client key<input required name="client" maxlength="1024"></label>
+<label>App secret<input required name="secret" type="password" autocomplete="new-password" maxlength="1024"></label>
+{% if row.prefix == "LI" %}<label>LinkedIn API version (YYYYMM)<input name="version" pattern="[0-9]{6}" required></label>{% endif %}
+<button>Save encrypted credentials</button></form>
+{% if row.override %}<form method="post" onsubmit="return confirm('Remove these credentials for all workspaces?')">{% csrf_token %}<input type="hidden" name="provider" value="{{row.prefix}}"><button class="quiet" name="remove" value="yes">Remove saved credentials</button></form>{% endif %}
+</details></section>{% endfor %}</main>

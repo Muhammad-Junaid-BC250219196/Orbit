@@ -6,7 +6,7 @@ from django.http import HttpResponse
 from django.urls import path
 from django_ratelimit.decorators import ratelimit
 
-from core import connections, portal, runner, setup
+from core import connections, integrations, portal, runner, setup
 from core import views as v
 from core.billing import webhook
 
@@ -19,6 +19,7 @@ def tiktok_verification(request):
 
 urlpatterns = [
     path(signature.name, tiktok_verification),
+    path("integrations/", integrations.integrations),
     path("admin/", admin.site.urls),
     path(
         "login/",
@@ -48,6 +49,7 @@ urlpatterns += [
 ]
 
 urlpatterns += [
+    path("desk/<int:w>/", connections.desk),
     path("connect/", connections.landing),
     path("connect/<int:w>/<slug:key>/", connections.begin),
     path("authorize/<slug:nonce>/", connections.authorize),

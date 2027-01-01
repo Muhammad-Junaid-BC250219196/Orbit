@@ -4,6 +4,7 @@ import requests
 from django.db import transaction
 from django.utils import timezone
 
+from .integrations import credentials
 from .linkedin import cipher
 from .models import Post, Workspace
 
@@ -18,7 +19,7 @@ def send(p):
         "https://api.linkedin.com/rest/posts",
         headers={
             "Authorization": "Bearer " + cipher().decrypt(bytes(a.token)).decode(),
-            "LinkedIn-Version": os.environ["LI_VERSION"],
+            "LinkedIn-Version": credentials("LI")[2],
             "X-Restli-Protocol-Version": "2.0.0",
         },
         json=dict(

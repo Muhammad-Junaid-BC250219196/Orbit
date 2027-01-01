@@ -11,6 +11,7 @@ import requests
 from django.shortcuts import redirect
 from django.utils import timezone
 
+from .integrations import credentials
 from .linkedin import cipher
 
 GRAPH = "https://graph.facebook.com/v23.0"
@@ -69,11 +70,13 @@ def callback_url(key):
 
 def ready(key):
     prefix = configs[key][0]
-    if key == "linkedin" and not os.getenv("LI_VERSION"):
-        return False
-    return all(
-        os.getenv(k)
-        for k in [prefix + "_ID", prefix + "_SECRET", "PUBLIC_URL", "TOKEN_KEY"]
+    client, secret, version = credentials(prefix)
+    return bool(
+        client
+        and secret
+        and (key != "linkedin" or version)
+        and os.getenv("PUBLIC_URL")
+        and os.getenv("TOKEN_KEY")
     )
 
 
@@ -86,9 +89,7 @@ def start(request, pending):
     params = dict(
         response_type="code", scope=scope, redirect_uri=callback_url(key), state=state
     )
-    params["client_key" if key == "tiktok" else "client_id"] = os.environ[
-        prefix + "_ID"
-    ]
+    params["client_key" if key == "tiktok" else "client_id"] = credentials(prefix)[0]
     if key == "youtube":
         params.update(access_type="offline", prompt="consent")
     if key == "x":
@@ -105,8 +106,7 @@ def start(request, pending):
 
 def exchange(key, **data):
     prefix, _, url, _ = configs[key]
-    client = os.environ[prefix + "_ID"]
-    secret = os.environ[prefix + "_SECRET"]
+    client, secret, _ = credentials(prefix)
     auth = None
     if key in ["pinterest", "x"]:
         auth = (client, secret)

@@ -5,7 +5,8 @@
 {% if owner %}<form method=post>{% csrf_token %}<input type=hidden name=active_brand value="{{brand.pk}}"><input type=hidden name=id value="{{a.pk}}"><button class=quiet name=action value=disconnect>Disconnect</button></form>{% endif %}</div>{% endfor %}
 <a class=btn href="/{{w}}/content/">Create a post</a> <a href="/{{w}}/research/">Find topics</a></section>{% endif %}
 {% if owner %}
-<h2>Choose a network</h2>
+<h2>Choose a network</h2>{% if request.user.is_superuser %}<a class="btn" href="/integrations/">Enable networks</a>{% endif %}
+<p><a class="btn" href="/desk/{{w}}/" target="_blank" rel="noopener" onclick="window.open(this.href,'_blank','popup,width=480,height=800,noopener');return false">Open Orbit desk ↗</a> <a href="/desk/{{w}}/">Use in this tab</a></p>
 <p>Prepare a draft, approve it, then share from your <a href="/{{w}}/calendar/">content calendar</a>. You choose when to publish.</p>
 {% if not sign_in_available %}<p>Direct account linking is unavailable. Opening a network lets you sign in there and share manually.</p>{% endif %}
 <div class="channels socialgrid">{% for c in channels %}<section>
