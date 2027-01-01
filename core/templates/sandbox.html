@@ -1,0 +1,18 @@
+{% include "head.html" %}
+<main class="auth linkflow">
+{% include "logo.html" %}
+<h1>TikTok sandbox</h1>
+<p>Test access for an authorized TikTok profile. Only your selected workspace will use this connection. No video will be published.</p>
+{% for msg in messages %}<p role="alert">{{msg}}</p>{% endfor %}
+{% for m in memberships %}
+<section><h2>{{m.space.name}}</h2>
+<form method="post" autocomplete="off">{% csrf_token %}
+<input type="hidden" name="space" value="{{m.space.pk}}">
+{% if m.space.pk in saved %}<p>Test credentials saved.</p><button>Connect TikTok</button> <button class="quiet" name="remove" value="1">Remove test keys</button>
+{% else %}
+<p>Use the two credentials from TikTok for Developers → Orbit Test. Orbit encrypts them for reconnection.</p>
+<label>Sandbox client key<input name="client" required autocomplete="off"></label>
+<label>Sandbox client secret<input name="secret" type="password" required autocomplete="new-password"></label>
+<button>Save and connect TikTok</button>{% endif %}
+</form></section>
+{% endfor %}</main>

@@ -198,3 +198,12 @@ class SocialClient(m.Model):
 
     prefix = m.CharField(max_length=16, primary_key=True)
     credentials = m.BinaryField()
+
+
+class TikTokSandbox(m.Model):
+    owner = F(User, C)
+    space = F(Workspace, C)
+    credentials = m.BinaryField()
+
+    class Meta:
+        unique_together = ("owner", "space")

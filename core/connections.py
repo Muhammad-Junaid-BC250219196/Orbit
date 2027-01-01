@@ -16,6 +16,7 @@ from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
+from django.views.decorators.debug import sensitive_post_parameters
 
 from . import networks
 from .billing import limits
@@ -328,7 +329,14 @@ def callback(request, key):
         )
         if key == "x":
             args["code_verifier"] = saved[2]
-        data = networks.exchange(key, **args)
+        sandbox = None
+        if key == "tiktok" and len(saved) == 6:
+            from .models import TikTokSandbox
+
+            sandbox = get_object_or_404(
+                TikTokSandbox, pk=saved[5], owner=request.user, space=p.space
+            )
+        data = networks.exchange(key, sandbox=sandbox, **args)
         granted = set(data.get("scope", "").replace(",", " ").split())
         if (
             granted
@@ -363,7 +371,7 @@ def callback(request, key):
                     subject=subject,
                     name=name,
                     token=token,
-                    target=target,
+                    target=f"sandbox-{sandbox.pk}" if sandbox else target,
                     bio=(bio or "")[:1600],
                     handle=handle,
                 )
@@ -488,7 +496,12 @@ def save_connection(request, nonce):
         platform=p.platform,
         subject=chosen["subject"],
         defaults=dict(
-            display=(name + " · " + chosen["name"])[:120],
+            display=(
+                name
+                + (" test" if chosen["target"].startswith("sandbox-") else "")
+                + " · "
+                + chosen["name"]
+            )[:120],
             profile_url=p.url,
             bio=chosen["bio"],
             token=cipher().encrypt(chosen["token"].encode()),
@@ -537,5 +550,70 @@ def desk(request, w):
         "desk.html",
         dict(
             title="Browser desk", w=w, brand=brand, channels=channels, approved=approved
+        ),
+    )
+
+
+@login_required
+@never_cache
+@sensitive_post_parameters()
+def sandbox_login(request):
+    from .models import TikTokSandbox
+
+    memberships = request.user.member_set.filter(role="Owner").select_related("space")
+    if not memberships:
+        raise PermissionDenied
+    if request.method == "POST":
+        m = get_object_or_404(memberships, space_id=request.POST.get("space"))
+        space = m.space
+        saved = TikTokSandbox.objects.filter(owner=request.user, space=space)
+        if request.POST.get("remove"):
+            saved.delete()
+            messages.success(
+                request,
+                "Test credentials removed. Disconnect any existing account in Social accounts.",
+            )
+            return redirect(f"/{space.pk}/social/")
+        client = request.POST.get("client", "").strip()
+        secret = request.POST.get("secret", "").strip()
+        if client or secret:
+            if not re.fullmatch(r"sb[a-zA-Z0-9_-]{6,100}", client) or not re.fullmatch(
+                r"[!-~]{10,256}", secret
+            ):
+                messages.error(
+                    request, "Use the sandbox client key and secret from Orbit Test."
+                )
+                return redirect(request.path)
+            TikTokSandbox.objects.update_or_create(
+                owner=request.user,
+                space=space,
+                defaults=dict(
+                    credentials=cipher().encrypt(json.dumps([client, secret]).encode())
+                ),
+            )
+        config = saved.first()
+        if config:
+            with transaction.atomic():
+                Workspace.objects.select_for_update().get(pk=space.pk)
+                pending = ConnectionRequest.objects.create(
+                    owner=request.user,
+                    space=space,
+                    brand=active(request, space),
+                    platform="tiktok",
+                    nonce=secrets.token_urlsafe(32),
+                    url="",
+                )
+            return networks.start(request, pending, sandbox=config)
+        messages.error(request, "Add the sandbox keys before connecting.")
+    return render(
+        request,
+        "sandbox.html",
+        dict(
+            memberships=memberships,
+            saved=list(
+                TikTokSandbox.objects.filter(owner=request.user).values_list(
+                    "space_id", flat=True
+                )
+            ),
         ),
     )

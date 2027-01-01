@@ -2,6 +2,7 @@
 
 import base64
 import hashlib
+import json
 import os
 import secrets
 import time
@@ -80,16 +81,22 @@ def ready(key):
     )
 
 
-def start(request, pending):
+def start(request, pending, sandbox=None):
     key = pending.platform
     prefix, url, _, scope = configs[key]
     state = secrets.token_urlsafe(32)
     verifier = secrets.token_urlsafe(48)
     request.session["social_state"] = [key, state, verifier, pending.nonce, time.time()]
+    if sandbox:
+        request.session["social_state"].append(sandbox.pk)
     params = dict(
         response_type="code", scope=scope, redirect_uri=callback_url(key), state=state
     )
-    params["client_key" if key == "tiktok" else "client_id"] = credentials(prefix)[0]
+    params["client_key" if key == "tiktok" else "client_id"] = (
+        json.loads(cipher().decrypt(bytes(sandbox.credentials)))[0]
+        if sandbox
+        else credentials(prefix)[0]
+    )
     if key == "youtube":
         params.update(access_type="offline", prompt="consent")
     if key == "x":
@@ -104,9 +111,12 @@ def start(request, pending):
     return redirect(url + "?" + urlencode(params))
 
 
-def exchange(key, **data):
+def exchange(key, sandbox=None, **data):
     prefix, _, url, _ = configs[key]
-    client, secret, _ = credentials(prefix)
+    if sandbox and key == "tiktok":
+        client, secret = json.loads(cipher().decrypt(bytes(sandbox.credentials)))
+    else:
+        client, secret, _ = credentials(prefix)
     auth = None
     if key in ["pinterest", "x"]:
         auth = (client, secret)
@@ -189,8 +199,18 @@ def renew(a):
         return True
     if not a.refresh:
         return False
+    sandbox = None
+    if a.platform == "tiktok" and a.destination.startswith("sandbox-"):
+        from .models import TikTokSandbox
+
+        sandbox = TikTokSandbox.objects.filter(
+            pk=a.destination[8:], space_id=a.brand.space_id
+        ).first()
+        if not sandbox:
+            return False
     d = exchange(
         a.platform,
+        sandbox=sandbox,
         grant_type="refresh_token",
         refresh_token=cipher().decrypt(bytes(a.refresh)).decode(),
     )

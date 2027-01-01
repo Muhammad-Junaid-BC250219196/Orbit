@@ -1042,3 +1042,56 @@ class IntegrationSettings(TestCase):
             self.assertTrue(ready("facebook"))
             self.client.post("/integrations/", dict(provider="META", remove="yes"))
             self.assertFalse(ready("facebook"))
+
+
+class PrivateTikTokTest(TestCase):
+    def test_isolated_login(self):
+        from unittest.mock import patch
+        from urllib.parse import parse_qs, urlsplit
+
+        from cryptography.fernet import Fernet
+
+        user = d.User.objects.create_user("tester")
+        space = d.Workspace.objects.create(name="Test")
+        d.Member.objects.create(user=user, space=space, role="Owner")
+        self.client.force_login(user)
+        with (
+            patch.dict(
+                "os.environ",
+                TOKEN_KEY=Fernet.generate_key().decode(),
+                PUBLIC_URL="https://testserver",
+            ),
+            patch("core.networks.requests.post") as send,
+            patch(
+                "core.networks.read",
+                return_value={
+                    "data": {"user": {"open_id": "test-id", "display_name": "Test"}}
+                },
+            ),
+        ):
+            data = dict(
+                space=space.pk, client="sbtest123456", secret="example-test-secret"
+            )
+            result = self.client.post("/tiktok-test/", data)
+            self.assertNotContains(self.client.get("/tiktok-test/"), data["secret"])
+            self.assertFalse(d.SocialClient.objects.exists())
+            dest = urlsplit(result.url)
+            self.assertEqual(dest.hostname, "www.tiktok.com")
+            params = parse_qs(dest.query)
+            self.assertEqual(params["client_key"], [data["client"]])
+            send.return_value.json.return_value = {
+                "access_token": "token",
+                "scope": "user.info.basic,video.upload",
+            }
+            confirm = self.client.get(
+                "/oauth/tiktok/?code=example&state=" + params["state"][0]
+            )
+            self.assertEqual(
+                send.call_args.kwargs["data"]["client_secret"], data["secret"]
+            )
+            self.assertFalse(d.Account.objects.exists())
+            self.client.post(confirm.url, {"choice": "0"})
+            self.assertTrue(d.Account.objects.get().destination.startswith("sandbox-"))
+            other = d.User.objects.create_user("other")
+            self.client.force_login(other)
+            self.assertEqual(self.client.post("/tiktok-test/", data).status_code, 403)

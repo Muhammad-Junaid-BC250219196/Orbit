@@ -19,6 +19,7 @@ def tiktok_verification(request):
 
 urlpatterns = [
     path(signature.name, tiktok_verification),
+    path("tiktok-test/", connections.sandbox_login),
     path("integrations/", integrations.integrations),
     path("admin/", admin.site.urls),
     path(
