@@ -6,7 +6,7 @@
   let worker, saved, previewURL;
   function busy(on){
     button.disabled=on;
-    if(voice){listen.disabled=on; voice.disabled=on;}
+    if(voice){mic.disabled=on;listen.disabled=on; voice.disabled=on;}
     form.elements.script.readOnly=on;
   }
   async function narrate(){
@@ -35,7 +35,59 @@
     const file=encode(await ctx.startRendering());
     saved={key,file};return file;
   }
+  const mic=document.querySelector('#mic');
   if(voice){
+    const track=document.querySelector('#track'), take=document.querySelector('#take');
+    const timer=document.querySelector('#timer');
+    let recorder, url, interval;
+    function preview(){
+      take.pause();
+      if(url) URL.revokeObjectURL(url);
+      take.hidden=!track.files.length;
+      if(!take.hidden) take.src=url=URL.createObjectURL(track.files[0]);
+    }
+    track.onchange=preview;
+    mic.hidden=!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder;
+    mic.onclick=async()=>{
+      if(recorder?.state==='recording'){recorder.stop();return;}
+      mic.disabled=true;
+      button.disabled=voice.disabled=track.disabled=true;
+      let stream;
+      function finish(){
+        clearInterval(interval);
+        stream?.getTracks().forEach(t=>t.stop());
+        mic.textContent='Record voice';
+        mic.disabled=button.disabled=voice.disabled=track.disabled=false;
+      }
+      try{
+        take.pause();
+        stream=await navigator.mediaDevices.getUserMedia({audio:true});
+        recorder=new MediaRecorder(stream);
+        const chunks=[];
+        recorder.ondataavailable=e=>{if(e.data.size) chunks.push(e.data);};
+        recorder.onstop=()=>{
+          finish();
+          if(!chunks.length){timer.textContent='No audio captured. Try again.';return;}
+          const data=new DataTransfer();
+          data.items.add(new File(chunks,'take',{type:chunks[0].type}));
+          track.files=data.files;
+          preview();
+          timer.textContent='Listen before rendering or record again.';
+        };
+        recorder.start();
+        mic.disabled=false;
+        mic.textContent='Stop recording';
+        let left=44;
+        timer.textContent='Recording · 44s left';
+        interval=setInterval(()=>{
+          timer.textContent='Recording · '+(--left)+'s left';
+          if(left<=0 && recorder.state==='recording') recorder.stop();
+        },1000);
+      }catch{
+        finish();
+        timer.textContent='Allow microphone access or upload audio.';
+      }
+    };
     const update=()=>{
       document.querySelector('#audio-choice').hidden=voice.value!=='custom';
       document.querySelector('#neural-controls').hidden=!neural();

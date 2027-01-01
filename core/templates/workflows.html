@@ -19,12 +19,15 @@
 <form id="motion" method="post" enctype="multipart/form-data">{% csrf_token %}<input type=hidden name=active_brand value="{{brand.pk}}">
 <div class="looks">{% for key,label in looks %}<label><img src="/static/site/{{key}}.jpg" alt=""><input type="radio" name="style" value="{{key}}" {% if forloop.first %}checked{% endif %}> {{label}}</label>{% endfor %}</div>
 {% if page == "videos" %}
-<label>Voice-over<select id="voice" name="voice"><option value="af_heart">Heart · natural US English</option><option value="am_michael">Michael · natural US English</option><option value="en-us">English US · synthetic</option><option value="en-gb">English UK · synthetic</option><option value="custom">My recording · any language</option><option value="off">No narration</option></select></label>
+<label>Voice-over<select id="voice" name="voice"><option value="custom">Human voice · Record or upload</option><option value="af_heart">Heart · AI voice</option><option value="am_michael">Michael · AI voice</option><option value="off">No narration</option></select></label>
 <div id="neural-controls">
 <p>Free on-device narration · Downloads about 120 MB on first use. Use a modern desktop browser. Scenes share equal time, up to 45 seconds total.</p>
 <button type="button" id="listen">Preview voice</button>
 <audio id="listen-player" controls hidden style="max-width:100%"></audio></div>
-<div id="audio-choice" hidden><label>Upload an audio file<input id="track" type="file" accept="audio/*"></label><small>Up to 45 seconds. Scenes divide the recording equally. Allow at least 1.5 seconds per scene.</small></div>
+<div id="audio-choice">
+<button type="button" id="mic">Record voice</button>
+<span id="timer" role="status"></span>
+<audio hidden controls id="take" style="max-width:100%"></audio><label>Upload an audio file<input id="track" type="file" accept="audio/*"></label><small>Up to 45 seconds. Scenes divide the recording equally. Allow at least 1.5 seconds per scene.</small></div>
 <label>Transition sounds<select name="effects"><option value="on">Soft impact and sweep</option><option value="off">Off</option></select></label>
 {% else %}
 <label>Format<select name="shape"><option value="portrait">Portrait · 1080 × 1350</option><option value="square">Square · 1080 × 1080</option><option value="story">Story · 1080 × 1920</option></select></label>
@@ -34,7 +37,7 @@
 <p>Use Latin characters, up to 200 per scene. Keep sentences short and check the preview before approval.</p>
 <input type=hidden name=action value=render>
 <button type="submit">Render {% if page == 'videos' %}reel{% else %}post{% endif %}</button><span role="status" id="motion-status"></span></form>
-<script defer src="/static/motion.js"></script></section>{% endif %}
+<script defer src="/static/motion.js?v=3"></script></section>{% endif %}
 {% if page == 'providers' and owner %}<section><h2>Workspace AI key</h2>
 <p>Keys are encrypted. Workspace editors can run requests billed to the selected account. Groq supports writing and headline research. OpenAI also supports web search and image generation. Video API access depends on the provider.</p>
 <form method=post>{% csrf_token %}<label>Service<select name=provider><option>Groq</option><option>OpenAI</option></select></label>

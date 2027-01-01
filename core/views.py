@@ -147,6 +147,8 @@ def panel(request, w, page):
         channels = cards(request.user, space, brand)
         sign_in_available = any(channel["ready"] or channel["sandbox"] for channel in channels)
         connected = brand.account_set.all() if brand else []
+        live_platforms = {a.platform for a in connected if not a.destination.startswith("sandbox-")}
+        remaining = [c for c in channels if c["ready"] and c["key"] not in live_platforms]
     provider = (
         db.ProviderKey.objects.filter(space=space)
         .values_list("provider", flat=True)
@@ -410,7 +412,7 @@ def panel(request, w, page):
                         script,
                         movie,
                         style=data.get("style", "aurora"),
-                        voice=data.get("voice", "en-us"),
+                        voice=data.get("voice", "off"),
                         effects=data.get("effects") != "off",
                         shape=data.get("shape", "portrait"),
                         recording=request.FILES.get("recording"),

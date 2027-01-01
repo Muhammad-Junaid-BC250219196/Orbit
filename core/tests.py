@@ -314,6 +314,7 @@ class Flow(TestCase):
     def test_real_render_and_review(self):
         self.test_brand()
         self.assertContains(self.client.get(self.url("videos")), "Preview voice")
+        self.assertContains(self.client.get(self.url("videos")), "Record voice")
         self.client.post(
             self.url("videos"), dict(action="render", script="Welcome\nSecond scene")
         )
